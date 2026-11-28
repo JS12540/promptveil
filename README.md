@@ -10,7 +10,7 @@ PromptVeil makes privacy part of everyday AI use. Before you share a prompt, sca
 
 ![PromptVeil masks a fictional customer ID and email in a damaged-package reply while preserving the $48 refund](docs/assets/promptveil-hero.png)
 
-[Quick start](#quick-start) | [Documentation](docs/README.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
 **Project status** | v0.1 prerelease. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chatOrigins } from '../apps/extension/providers.ts';
 import { buildDocs } from './build-docs.mjs';
+import { renderGuide } from './markdown.mjs';
 
 const output = 'dist';
 const web = join(output, 'web');
@@ -90,11 +91,18 @@ const modules = ['packages/core/index.ts', 'packages/ui/composer.ts', 'packages/
 await compile(join(web, 'app'), [...modules, 'apps/web/app/index.ts']);
 
 await buildDocs(web, html, sourceLink, localCsp);
+const policyFile = 'docs/extension-privacy.md';
+const { content: policy } = renderGuide(await readFile(policyFile, 'utf8'), {
+  file: policyFile, routes: new Map(), docsRoot: '../docs/', source: sourceLink,
+});
+await put(join(web, 'privacy/index.html'), html('Privacy Policy | PromptVeil',
+  localCsp + '<link rel="stylesheet" href="../assets/style.css">',
+  '<main class="composer"><a href="../">PromptVeil home</a><h1>PromptVeil Chrome extension privacy policy</h1>' + policy + '</main>'));
 
 for (const size of [192, 512]) {
   await cp(`apps/web/icons/icon-${size}.png`, join(web, `app/icon-${size}.png`));
 }
-const offlineFiles = (await filesIn(web)).filter(name => !name.startsWith('docs/') && name !== 'index.html' && name !== 'assets/landing.css');
+const offlineFiles = (await filesIn(web)).filter(name => !name.startsWith('docs/') && !name.startsWith('privacy/') && name !== 'index.html' && name !== 'assets/landing.css');
 const cacheHash = createHash('sha256');
 for (const file of offlineFiles) cacheHash.update(await readFile(join(web, file)));
 const sw = (await readFile('apps/web/app/sw.js', 'utf8'))

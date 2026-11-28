@@ -226,6 +226,10 @@ try {
     const [original, protectedDraft] = await page.locator('.example dd').allTextContents();
     assert.equal(original, supportPrompt);
     assert.equal(protectedDraft, supportPrompt.replace(marker, '[Customer ID]').replace(sampleEmail, '[Email]'));
+    await page.getByRole('link', { name: 'Privacy policy', exact: true }).click();
+    assert.equal(new URL(page.url()).pathname, prefix + 'privacy/');
+    await page.getByRole('heading', { name: 'PromptVeil Chrome extension privacy policy' }).waitFor();
+    await page.getByRole('link', { name: 'PromptVeil home' }).click();
     await page.getByRole('link', { name: 'Docs', exact: true }).click();
     await page.getByRole('heading', { name: 'PromptVeil documentation' }).waitFor();
     const quickStart = page.getByRole('link', { name: 'Run PromptVeil locally and scan your first prompt', exact: true });

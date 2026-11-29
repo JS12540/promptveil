@@ -51,3 +51,5 @@ For substantive work, create an issue, select model and effort, run Codex, revie
 [Cross-language redaction audit](audit/cross-language-redaction.md) records configuration and source coverage.
 
 [Release preparation for 1.1.0](sessions/PS-031.md) records the guide, store screenshots, and verified local artifacts.
+
+[Promo asset verification for 1.1.0](sessions/PS-032.md) records the Chrome Web Store screenshot formats and YouTube Short export checks.

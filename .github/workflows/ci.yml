@@ -97,10 +97,11 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - run: npx --yes pnpm@10.11.0 install --frozen-lockfile
       - run: npm test
       - name: Install pinned Codex CLI for synthetic relay smoke
         run: npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix "$RUNNER_TEMP/promptveil-codex" @openai/codex@0.172.0
-      - name: Verify the native Codex hook and credential-free relay
+      - name: Verify the native Codex hook and credential-free text and image relay
         run: |
           export CODEX_BIN="$RUNNER_TEMP/promptveil-codex/node_modules/.bin/codex"
           node tests/e2e/native.mjs codex
@@ -117,6 +118,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - run: npx --yes pnpm@10.11.0 install --frozen-lockfile
       - run: npm run build
       - name: Install pinned Chromium tooling
         run: |
@@ -138,6 +140,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - run: npx --yes pnpm@10.11.0 install --frozen-lockfile
       - run: npm run build
       - run: npm run release:check
       - name: Evaluate and save the report

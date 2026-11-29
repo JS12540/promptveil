@@ -12,6 +12,8 @@
 - [Coding-agent setup](agents.md) covers native hooks and the optional Codex relay.
 - [Troubleshooting](troubleshooting.md) collects fixes for common setup and usage problems.
 
+- [Protect an image](image-guide.md) includes a fictional sample, a pictured walkthrough, and sharing steps.
+
 ## Project reference
 
 - [Compatibility](compatibility.md) lists verified surfaces and pending checks.

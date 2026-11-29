@@ -3,7 +3,7 @@
   <label for="input">Prompt</label>
   <textarea id="input" rows="6" spellcheck="false" autocomplete="off"></textarea>
   <label class="check"><input id="strict" type="checkbox"> Strict mode</label>
-  <div class="actions"><button id="scan">Scan prompt</button><button class="secondary" id="clear">Clear session</button></div>
+  <div class="actions"><button id="scan">Scan prompt</button><button type="button" class="secondary" id="image-attach">Attach image</button><button class="secondary" id="clear">Clear session</button></div>
   <p id="status" role="status"></p>
   <section id="review" aria-label="Findings to review"></section>
   <label for="output">Protected text</label>
@@ -12,5 +12,27 @@
   <details><summary>Restore a response locally</summary>
     <label for="restore">AI response</label><textarea id="restore" rows="4" spellcheck="false" autocomplete="off"></textarea>
     <button id="restore-button" class="secondary">Restore placeholders</button>
+  </details>
+  <details id="image-composer">
+    <summary>Protect an image</summary>
+    <p>Choose, paste, or drop a PNG or JPEG. Review the masks before copying or downloading.</p>
+    <label for="image-input">Image file</label>
+    <input id="image-input" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
+    <p id="image-status" role="status"></p>
+    <canvas id="image-preview" width="1" height="1" aria-label="Image redaction preview" hidden></canvas>
+    <details><summary>Add a mask manually</summary>
+      <p>Drag across the preview or enter a rectangle in pixels from the top-left.</p>
+      <label>Left <input class="image-coordinate" type="number" min="0" value="0"></label>
+      <label>Top <input class="image-coordinate" type="number" min="0" value="0"></label>
+      <label>Width <input class="image-coordinate" type="number" min="1"></label>
+      <label>Height <input class="image-coordinate" type="number" min="1"></label>
+      <button type="button" class="secondary" id="image-manual" disabled>Add mask</button>
+    </details>
+    <div class="actions">
+      <button type="button" id="image-copy" disabled>Copy protected image</button>
+      <button type="button" class="secondary" id="image-download" disabled>Download protected PNG</button>
+      <button type="button" class="secondary" id="image-share" hidden disabled>Share protected image</button>
+      <button type="button" class="secondary" id="image-clear">Clear image</button>
+    </div>
   </details>
 </main>

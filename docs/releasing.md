@@ -6,7 +6,7 @@
 4. Deploy the site artifact with GitHub Pages and publish the PWA and demo links in release notes. Load the site, release, and evidence URLs signed out and validate the install links.
 5. Keep the previous passing tagged artifact available. To roll back, deploy that artifact again and document the affected release and follow-up.
 
-Run the packaging verification locally before pushing a release tag. Set the GitHub Pages build source to GitHub Actions. Protect version tags and configure the `release` and `github-pages` environments with allowed refs and approvers. Dispatch the workflow with `gh workflow run release.yml --ref v0.1.0 -f manual_checks_complete=true`. The workflow checks that the tag points to work on `main`, runs reusable CI, then publishes and deploys. Keep provider credentials out of fork CI, artifact paths, mock requests, and challenge records. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+Run the packaging verification locally before pushing a release tag. Set the GitHub Pages build source to GitHub Actions. Protect version tags and configure the `release` and `github-pages` environments with allowed refs and approvers. Dispatch the workflow with `gh workflow run release.yml --ref v1.1.0 -f manual_checks_complete=true`. The workflow checks that the tag points to work on `main`, runs reusable CI, then publishes and deploys. Keep provider credentials out of fork CI, artifact paths, mock requests, and challenge records. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
 
 ## Repository setup
 
@@ -31,7 +31,16 @@ Repeat the attestation check for the site ZIP and CLI tarball. [GitHub artifact 
 
 ## Vercel website deployment
 
-Import the repository with its root as the project directory and select Node.js 22 or later. The root [Vercel configuration](../vercel.json) runs `npm run build:web` and publishes `dist/web` as static files. This build has no package install step. For links to GitHub and its releases, enable Vercel system environment variables for a GitHub-connected project or set `GITHUB_REPOSITORY` to the GitHub owner and repository name. [Vercel static configuration](https://vercel.com/docs/project-configuration/vercel-json)
+Import the repository with its root as the project directory and select Node.js 22 or later. The root [Vercel configuration](../vercel.json) runs `npm run build:web` and publishes `dist/web` as static files. Vercel installs the pinned dependencies to package the local OCR runtime. For links to GitHub and its releases, enable Vercel system environment variables for a GitHub-connected project or set `GITHUB_REPOSITORY` to the GitHub owner and repository name. [Vercel static configuration](https://vercel.com/docs/project-configuration/vercel-json)
+
+## Update Chrome and test Brave
+
+1. Set the release version in the root and workspace package manifests and in `apps/extension/manifest.json`. The 1.1.0 checkout already has these values set.
+2. Build and verify the candidate. Run `npm run build` and `npm run release:check`. The Chrome upload is `dist/extension.zip`.
+3. Open the existing PromptVeil item in the [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole). Open **Package**, select **Upload new package**, and upload the entire ZIP. Confirm **1.1.0** appears on the draft.
+4. Update **Store listing** with the image feature and the [actual extension screenshot](assets/image-guide/review-masks.png). In **Privacy**, review the image-processing disclosure and verify that your public policy URL shows the updated text. Add the [fictional image test](image-guide.md#try-it-with-a-sample) under **Test instructions**.
+5. Save the draft and select **Submit for Review**. After approval and publication, verify version 1.1.0 on the existing listing and test a clean installation or update. [Chrome update guide](https://developer.chrome.com/docs/webstore/update/)
+6. In desktop Brave, open that same Chrome Web Store listing and select **Add to Brave**. In `brave://extensions/`, confirm the version and test **Attach image**, masked image export, and the chat text guard before claiming Brave compatibility. [Brave installation guide](https://brave.com/learn/using-chrome-extensions-in-brave/)
 
 ## Browser stores
 

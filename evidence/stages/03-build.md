@@ -25,3 +25,9 @@ Added shared redaction for the PWA, terminal stdin, and supported Codex relay to
 Expanded shared redaction to common source and configuration syntax. [PS-017](../sessions/PS-017.md)
 
 See [PS-027](../sessions/PS-027.md) for multilingual and configuration scanner coverage and verification.
+
+See [PS-028](../sessions/PS-028.md) for local screenshot redaction and its packaged verification.
+
+See [PS-029](../sessions/PS-029.md) for automatic Codex image protection and its mock-provider verification.
+
+See [PS-030](../sessions/PS-030.md) for the image attachment controls and Android launcher icon checks.

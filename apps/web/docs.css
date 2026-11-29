@@ -53,3 +53,5 @@ td { border-top: 1px solid #30504a; }
 .docs-search #docs-search-status:empty, .docs-search ul:empty { display: none; }
 
 .docs-banner { display: block; width: 100%; height: auto; border: 1px solid #30504a; border-radius: .65rem; }
+
+.guide-screenshot { display: block; max-width: 100%; height: auto; border: 1px solid #30504a; border-radius: .7rem; }

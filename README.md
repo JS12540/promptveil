@@ -12,7 +12,7 @@ PromptVeil makes privacy part of everyday AI use. Before you share a prompt, sca
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | v0.1 prerelease. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.1.0 prepared for release. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -22,6 +22,7 @@ PromptVeil makes privacy part of everyday AI use. Before you share a prompt, sca
 - [Install the Chrome or Edge extension](#install-the-chrome-or-edge-extension)
 - [Install from a browser store](#install-from-a-browser-store)
 - [Install the CLI](#install-the-cli)
+- [Protect an image](#protect-an-image)
 - [Set up coding-agent guards](#set-up-coding-agent-guards)
 - [Run local verification](#run-local-verification)
 - [CI and security](#ci-and-security)
@@ -36,6 +37,7 @@ PromptVeil makes privacy part of everyday AI use. Before you share a prompt, sca
 From a repository checkout, use Node.js **22.18+** and npm. Run this command in the folder containing `package.json`.
 
 ```sh
+npx --yes pnpm@10.11.0 install --frozen-lockfile
 npm run dev
 ```
 
@@ -127,6 +129,7 @@ For updates, increment the extension version, build from the matching release ta
 From the repo root in the VS Code terminal, use Node.js **22.18+** and npm.
 
 ```bash
+npx --yes pnpm@10.11.0 install --frozen-lockfile
 npm run dev
 ```
 
@@ -184,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Use the tarball from a tagged release or generate it with `npm run build`. Python 3 is used during release packaging. The installed CLI runs on Node.js.
 
 ```bash
-npm install -g ./dist/cli/promptveil-0.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.1.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -193,6 +196,20 @@ printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damage
 `protect` writes approved text to stdout. `scan --json` reports the status and findings without matched values. `scan --file PATH --json` reads a local file. Exit codes are `0` for success, `2` for a block or required review, and `3` for a processing failure. Run from source with `node apps/cli/index.ts protect`. On Windows, pipe synthetic text with PowerShell. Uninstall any configured hooks first, then run `npm uninstall -g promptveil`.
 
 Use `promptveil protect --redact` for source code, logs, or mixed text. It recognizes common credential assignments and environment writes across languages without requiring a language setting. Use `promptveil protect --config < settings.yaml` to mask unknown configuration values as well. That mode handles JSON scalar values and common YAML, TOML, INI, properties, and shell assignment forms. The narrower `--dotenv` mode remains available. These commands write a masked copy to stdout. The Codex relay automatically redacts supported model-bound tool results, including structured environment maps. [Protection boundaries](docs/threat-model.md)
+
+## Protect an image
+
+In the Chrome extension or web composer, select **Attach image** or paste or drop a PNG or JPEG into the composer. Review the suggested masks and drag over any details the scan missed. **Copy protected image** copies a new PNG. **Download protected PNG** gives you a file to attach manually.
+
+From a terminal, use the source command after dependency installation or replace `node apps/cli/index.ts` with `promptveil` after installing the CLI:
+
+```sh
+node apps/cli/index.ts protect-image --file ./fixture.png --out ./protected.png
+```
+
+Open the output and review it before attaching it to an AI chat or coding agent. The current image scanner is designed for printed English text in PNG and JPEG images. See the [illustrated image guide](docs/image-guide.md) and try the [fictional sample](docs/assets/image-guide/sample-support-screenshot.png).
+
+![PromptVeil extension preview with masks on a fictional screenshot](docs/assets/image-guide/review-masks.png)
 
 ## Set up coding-agent guards
 
@@ -250,7 +267,7 @@ The browser, CLI, hooks, and relay share a local scanner. Coverage includes know
 
 ## Run local verification
 
-Install the repository’s pinned development tools with `corepack pnpm install --frozen-lockfile` on a Node installation that provides Corepack, or use pnpm **10.11.0** directly. The static website preview has no package install step.
+Install the repository’s pinned development tools with `corepack pnpm install --frozen-lockfile` on a Node installation that provides Corepack, or use pnpm **10.11.0** directly. Install the pinned dependencies before building or starting the static website preview. The build packages the local OCR engine.
 
 ```bash
 npm run typecheck
@@ -309,7 +326,7 @@ The scheduled compatibility canary tests Node 22 and 24. The manually dispatched
 | Chrome and Edge toolbar | The private composer can transfer approved text to a supported editor or clipboard. |
 | CLI | Protect stdin or scan a file for findings that omit detected values. |
 | Claude Code, Codex, Cursor Agent Chat, and Gemini CLI | Install a local prompt hook that stops a flagged submission. See the compatibility matrix for live client results. |
-| Codex relay | Route supported text-based Responses API requests through a local scanner. Fixture checks passed. Live provider verification is pending. |
+| Codex relay | Route supported Responses API text and inline PNG/JPEG through a local scanner before model delivery. Fixture checks passed. Live provider verification is pending. |
 
 ## Detection coverage
 

@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -33,8 +33,17 @@ async function put(file, content) {
 async function compile(destination, files) {
   for (const file of files) {
     const source = await readFile(file, 'utf8');
-    const stripped = stripTypeScriptTypes(source, { mode: 'strip' })
+    let stripped = stripTypeScriptTypes(source, { mode: 'strip' })
       .replace(/(from |new URL\(|import\()(['"])(\.[^'"\n]+)\.ts\2/g, '$1$2$3.js$2');
+    if (file === 'packages/ui/image.ts' || file === 'apps/cli/image.ts') {
+      stripped = stripped.replace("from 'tesseract-wasm'", "from './ocr/lib.js'");
+    }
+    if (file === 'apps/cli/image.ts') {
+      stripped = stripped.replace("from 'pngjs'", "from './vendor/pngjs/lib/png.js'")
+        .replace("from 'jpeg-js'", "from './vendor/jpeg-js/index.js'")
+        .replace("new URL('../../packages/core/assets/eng.traineddata.gz', import.meta.url)", "new URL('./ocr/eng.traineddata.gz', import.meta.url)")
+        .replace("new URL('./tesseract-core.wasm', import.meta.resolve('tesseract-wasm'))", "new URL('./ocr/tesseract-core.wasm', import.meta.url)");
+    }
     const target = join(destination, file.replace(/\.ts$/, '.js'));
     await put(target, stripped);
   }
@@ -56,6 +65,17 @@ async function buildPasteScript() {
   await put(join(extension, 'apps/extension/paste.js'), '(() => {\n' + parts.join('\n') + '\n})();\n');
 }
 
+async function copyOcr(destination, browser = false) {
+  await mkdir(destination, { recursive: true });
+  const files = ['lib.js', 'tesseract-core.wasm', ...(browser ? ['tesseract-worker.js'] : [])];
+  for (const file of files) await cp(join('node_modules/tesseract-wasm/dist', file), join(destination, file));
+  await cp('packages/core/assets/eng.traineddata.gz', join(destination, 'eng.traineddata.gz'));
+  await cp('node_modules/tesseract-wasm/LICENSE.md', join(destination, 'tesseract-wasm-LICENSE.md'));
+  await cp('LICENSE', join(destination, 'Apache-2.0.txt'));
+  await cp('docs/ocr-notices.txt', join(destination, 'NOTICE.txt'));
+  await cp('packages/core/assets/leptonica-license.txt', join(destination, 'leptonica-license.txt'));
+}
+
 async function filesIn(root, path = '') {
   const result = [];
   for (const entry of await readdir(join(root, path), { withFileTypes: true })) {
@@ -73,7 +93,8 @@ const landing = (await readFile('apps/web/index.html', 'utf8'))
   .replaceAll('@@REPO@@', sourceLink).replaceAll('@@RELEASE@@', releaseLink);
 await put(join(web, 'index.html'), landing);
 await put(join(web, 'app/index.html'), html('PromptVeil · Private composer',
-  localCsp + '<link rel="stylesheet" href="../assets/style.css"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">',
+  localCsp.replace("default-src 'self'", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'")
+    .replace("connect-src 'none'", "connect-src 'self'") + '<link rel="stylesheet" href="../assets/style.css"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">',
   composer.replace('Scan locally, then copy or transfer the protected text.', 'Mask detected values locally, then copy the protected text.')
     .replace('</header>', '<button id="install" hidden>Install PromptVeil</button><button id="update" hidden>Apply update and clear session</button></header>')
     .replace(/<label class="check">.*?<\/label>/, '<input id="strict" type="checkbox" hidden><label class="check"><input id="config-values" type="checkbox"> Mask all config values, including unknown fields</label>')
@@ -83,12 +104,16 @@ await cp('apps/web/landing.css', join(web, 'assets/landing.css'));
 await put(join(web, 'app/manifest.webmanifest'), JSON.stringify({
   id: './', start_url: './', scope: './', name: 'PromptVeil', short_name: 'PromptVeil',
   display: 'standalone', background_color: '#0a1423', theme_color: '#0a1423',
-  icons: [192, 512].map(size => ({ src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
+  icons: [
+    ...[192, 512].map(size => ({ src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' })),
+    { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
 }, null, 2));
 
-const modules = ['packages/core/index.ts', 'packages/ui/composer.ts', 'packages/ui/worker.ts'];
+const modules = ['packages/core/index.ts', 'packages/core/image.ts', 'packages/ui/composer.ts', 'packages/ui/image.ts', 'packages/ui/worker.ts'];
 // Keep the worker and its module imports inside the PWA service worker scope.
 await compile(join(web, 'app'), [...modules, 'apps/web/app/index.ts']);
+await copyOcr(join(web, 'app/packages/ui/ocr'), true);
 
 await buildDocs(web, html, sourceLink, localCsp);
 const policyFile = 'docs/extension-privacy.md';
@@ -102,6 +127,7 @@ await put(join(web, 'privacy/index.html'), html('Privacy Policy | PromptVeil',
 for (const size of [192, 512]) {
   await cp(`apps/web/icons/icon-${size}.png`, join(web, `app/icon-${size}.png`));
 }
+await cp('apps/web/icons/icon-maskable-512.png', join(web, 'app/icon-maskable-512.png'));
 const offlineFiles = (await filesIn(web)).filter(name => !name.startsWith('docs/') && !name.startsWith('privacy/') && name !== 'index.html' && name !== 'assets/landing.css');
 const cacheHash = createHash('sha256');
 for (const file of offlineFiles) cacheHash.update(await readFile(join(web, file)));
@@ -137,12 +163,21 @@ async function buildRelease() {
   await put(join(extension, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   await compile(extension, [...modules, 'apps/extension/index.ts', 'apps/extension/insert.ts',
     'apps/extension/providers.ts', 'apps/extension/background.ts', 'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/diagnostics-page.ts']);
+  await copyOcr(join(extension, 'packages/ui/ocr'), true);
   await buildPasteScript();
   execFileSync(python, ['scripts/artifacts.py', 'icons', join(extension, 'assets'), '16', '32', '48', '128'], { stdio: 'inherit' });
 
   const packageRoot = join(cli, 'package');
-  await compile(packageRoot, ['apps/cli/index.ts', 'apps/cli/agents.ts', 'apps/gateway/index.ts',
-    'adapters/claude-code/index.ts', 'adapters/codex/index.ts', 'adapters/cursor/index.ts', 'adapters/gemini/index.ts', 'packages/core/index.ts']);
+  await compile(packageRoot, ['apps/cli/index.ts', 'apps/cli/image.ts', 'apps/cli/agents.ts', 'apps/gateway/index.ts', 'apps/gateway/images.ts', 'apps/gateway/image-worker.ts',
+    'adapters/claude-code/index.ts', 'adapters/codex/index.ts', 'adapters/cursor/index.ts', 'adapters/gemini/index.ts', 'packages/core/index.ts', 'packages/core/image.ts']);
+  await copyOcr(join(packageRoot, 'apps/cli/ocr'));
+  for (const codec of ['pngjs', 'jpeg-js']) {
+    const vendor = join(packageRoot, 'apps/cli/vendor', codec);
+    await mkdir(vendor, { recursive: true });
+    const source = await realpath(join('node_modules', codec));
+    const files = codec === 'pngjs' ? ['lib', 'LICENSE', 'package.json'] : ['lib', 'index.js', 'LICENSE', 'package.json'];
+    for (const file of files) await cp(join(source, file), join(vendor, file), { recursive: true });
+  }
   await put(join(packageRoot, 'package.json'), JSON.stringify({
     name: 'promptveil', version, type: 'module', license: 'Apache-2.0',
     description: 'Local context-aware prompt protection',

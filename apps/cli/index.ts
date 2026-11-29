@@ -9,8 +9,12 @@ import { configure, guard } from './agents.ts';
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') {
-    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  gateway\n  profile codex');
+    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  protect-image --file INPUT --out OUTPUT.png\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  gateway\n  profile codex');
     return;
+  }
+  if (command === 'protect-image') {
+    const { protectImage } = await import('./image.ts');
+    return protectImage(args);
   }
   if (command === 'hook') {
     try { console.log(JSON.stringify(guard(args[0], await readBody(process.stdin)))); }

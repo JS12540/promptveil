@@ -9,22 +9,27 @@ const slug = text => text.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replac
 export function renderGuide(markdown, { file, routes, docsRoot, source }) {
   const headings = [];
   const ids = new Set();
-  const inline = text => text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g).map(part => {
+  const inline = text => text.split(/(`[^`]+`|\*\*[^*]+\*\*|!?\[[^\]]+\]\([^)]+\))/g).map(part => {
     if (part.startsWith('`') && part.endsWith('`')) return '<code>' + escapeHtml(part.slice(1, -1)) + '</code>';
     if (part.startsWith('**') && part.endsWith('**')) return '<strong>' + escapeHtml(part.slice(2, -2)) + '</strong>';
-    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    const link = /^(!?)\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (!link) return escapeHtml(part);
-    const [, label, target] = link;
+    const [, picture, label, target] = link;
     let href;
     if (/^https?:\/\//.test(target) || target.startsWith('#')) href = target;
     else if (!/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(target)) {
       const [path, fragment] = target.split('#', 2);
       const resolved = posix.normalize(posix.join(posix.dirname(file), path));
+      if (/^docs\/assets\/image-guide\/[\w-]+\.png$/.test(resolved)) {
+        const local = escapeHtml(docsRoot + resolved.slice('docs/'.length));
+        return picture ? '<img class="guide-screenshot" src="' + local + '" alt="' + escapeHtml(label) + '" loading="lazy">'
+          : '<a href="' + local + '" download>' + escapeHtml(label) + '</a>';
+      }
       const route = routes.get(resolved);
       href = (route === undefined ? source + '/blob/main/' + resolved : docsRoot + route)
         + (fragment ? '#' + fragment : '');
     }
-    return href ? '<a href="' + escapeHtml(href) + '">' + escapeHtml(label) + '</a>' : escapeHtml(label);
+    return href && !picture ? '<a href="' + escapeHtml(href) + '">' + escapeHtml(label) + '</a>' : escapeHtml(label);
   }).join('');
   const lines = markdown.split(/\r?\n/);
   const blocks = [];

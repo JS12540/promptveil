@@ -17,3 +17,6 @@ textarea { resize: vertical; }
 .actions { display: flex; gap: .65rem; flex-wrap: wrap; margin-top: .75rem; }
 details { margin: 1.25rem 0; }
 summary { cursor: pointer; }
+
+#image-preview { display: block; touch-action: none; cursor: crosshair; max-width: 100%; height: auto; border: 1px solid #51677e; }
+.image-coordinate { width: 6rem; font: inherit; }

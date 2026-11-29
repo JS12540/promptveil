@@ -29,7 +29,7 @@ The protected text keeps the support request and refund and replaces the fiction
 Build with Node.js and Python 3 using `npm run build`, then use the generated tarball. If you downloaded a release tarball, substitute its path.
 
 ```sh
-npm install -g ./dist/cli/promptveil-0.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.1.0.tgz
 promptveil --help
 ```
 
@@ -48,3 +48,11 @@ promptveil scan --file ./sample.txt --json
 | 3 | Processing failed. |
 
 Remove installed [coding-agent hooks](agents.md) before running `npm uninstall -g promptveil`.
+
+## Protect an image
+
+```sh
+promptveil protect-image --file ./fixture.jpg --out ./protected.png
+```
+
+Run this command before attaching screenshots to a terminal-based coding agent. Review the output before sharing it. Exit code 2 means the image needs a manual review in the browser composer and no file was written. Exit code 3 means processing or writing failed. The output path must end in `.png` and must not already exist. See [image limits](usage.md#protect-images).

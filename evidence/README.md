@@ -49,3 +49,5 @@ For substantive work, create an issue, select model and effort, run Codex, revie
 [PWA and terminal output redaction audit](audit/file-output-redaction.md) records the packaged and relay verification.
 
 [Cross-language redaction audit](audit/cross-language-redaction.md) records configuration and source coverage.
+
+[Release preparation for 1.1.0](sessions/PS-031.md) records the guide, store screenshots, and verified local artifacts.

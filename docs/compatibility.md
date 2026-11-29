@@ -23,3 +23,7 @@ Live ChatGPT testing of G4 confirmed that standard customer ID labels were maske
 The packaged PWA caches its scan worker and module dependencies within the composer service worker scope for offline reloads.
 
 The shared text test matrix exercises selected localized customer ID and date-of-birth labels, Unicode digits, and source and dotenv forms. See the [coverage matrix](testing.md#multilingual-and-configuration-coverage) for exact languages and fixture boundaries.
+
+Image redaction uses bundled English OCR in the private browser composer and CLI. Supported input is PNG or JPEG. The extension uses packaged WebAssembly in supported Chromium. The web app uses the same engine and needs a browser with WebAssembly SIMD and image decoding support. Native agent attachments are prepared through the CLI or composer before submission. See [image usage](usage.md#protect-images) and the [packaged checks](testing.md#image-redaction-checks).
+
+The dedicated Codex relay supports inline PNG/JPEG input in supported Responses message and structured tool output items. Native hook coverage is still prompt text, and direct model traffic is outside the relay.

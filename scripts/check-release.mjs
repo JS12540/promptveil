@@ -30,7 +30,7 @@ assert.deepEqual(manifest.host_permissions, [...new Set(chatOrigins)].map(origin
 assert.equal(manifest.optional_host_permissions, undefined);
 assert.equal(manifest.optional_permissions, undefined);
 assert.equal(manifest.externally_connectable, undefined);
-assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'; connect-src 'none'");
+assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'");
 for (const script of manifest.content_scripts) assert.deepEqual(script.matches, manifest.host_permissions);
 assert.equal(manifest.content_scripts.length, 1);
 const paste = manifest.content_scripts.find(script => script.js.includes('apps/extension/paste.js'));
@@ -45,9 +45,16 @@ for (const file of [manifest.action.default_popup, manifest.side_panel.default_p
 const web = JSON.parse(await readFile('dist/web/app/manifest.webmanifest', 'utf8'));
 assert.equal(web.scope, './');
 assert.equal(web.start_url, './');
+assert.equal(web.display, 'standalone');
+assert.equal(web.short_name, 'PromptVeil');
+assert.ok(web.icons.some(icon => icon.purpose === 'maskable' && icon.sizes === '512x512'));
 for (const { src } of web.icons) assert.ok((await stat(`dist/web/app/${src}`)).isFile());
 assert.match(await readFile('dist/web/app/sw.js', 'utf8'), /promptveil-[a-f0-9]{16}/);
 const webApp = await readFile('dist/web/app/index.html', 'utf8');
-assert.match(webApp, /<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">/);
+assert.match(webApp, /<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; base-uri 'none'; form-action 'none'">/);
 assert.doesNotMatch(webApp, /<script(?![^>]*\ssrc="\.\/apps\/web\/app\/index\.js")[^>]*>/i);
 for (const name of ['LICENSE', 'NOTICE', 'README.md']) assert.ok((await stat(`dist/cli/package/${name}`)).isFile());
+
+for (const file of ['apps/gateway/image-worker.js', 'apps/cli/ocr/tesseract-core.wasm', 'apps/cli/ocr/eng.traineddata.gz']) {
+  assert.ok((await stat('dist/cli/package/' + file)).isFile());
+}

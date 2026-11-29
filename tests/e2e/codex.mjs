@@ -5,8 +5,10 @@ import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { renderRelayProfile } from '../../adapters/codex/index.ts';
-import { createGateway } from '../../apps/gateway/index.ts';
+const { createGateway } = await import(process.env.PROMPTVEIL_GATEWAY_MODULE ?? '../../apps/gateway/index.ts');
 
 const codex = process.env.CODEX_BIN || 'codex';
 const expectedVersion = '0.172.0';
@@ -20,6 +22,7 @@ let requests = [];
 
 const environment = {
   PATH: process.env.PATH,
+  ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot, TEMP: tmpdir(), USERPROFILE: temp } : {}),
   HOME: temp,
   CODEX_HOME: appHome,
   XDG_CACHE_HOME: join(temp, 'cache'),
@@ -122,7 +125,48 @@ enabled = false
   assert.notEqual(denied.code, 0);
   assert.match(denied.stderr + denied.stdout, /request_not_forwarded|422/);
   assert.equal(requests.length, 0);
-  console.log(`Codex CLI ${expectedVersion} mock relay verified (mask, SSE response, denial before forwarding).`);
+  const imagePath = fileURLToPath(new URL('../fixtures/agent-image.png', import.meta.url));
+  const original = PNG.sync.read(await readFile(imagePath));
+  const withImage = await run([...options, '--image', imagePath, '-'], 'Describe the synthetic screenshot. No tool calls are needed.');
+  assert.equal(withImage.code, 0, 'Codex could not complete the synthetic image turn');
+  assert.equal(requests.length, 1);
+  const image = requests[0].input.flatMap(item => item.content ?? []).find(item => item.type === 'input_image');
+  assert.ok(image?.image_url.startsWith('data:image/png;base64,'));
+  const output = PNG.sync.read(Buffer.from(image.image_url.split(',')[1], 'base64'));
+  assert.deepEqual([output.width, output.height], [original.width, original.height]);
+  const blackAt = (x, y) => [...output.data.subarray((y * output.width + x) * 4, (y * output.width + x) * 4 + 4)];
+  for (const point of [[300, 50], [260, 125]]) assert.deepEqual(blackAt(...point), [0, 0, 0, 255]);
+  assert.deepEqual(output.data.subarray(output.width * 4 * 190), original.data.subarray(original.width * 4 * 190));
+
+  const ignored = join(temp, 'blank.png');
+  const blank = new PNG({ width: 200, height: 200 });
+  blank.data.fill(255);
+  await writeFile(ignored, PNG.sync.write(blank));
+  requests = [];
+  const blankTurn = await run([...options, '--image', ignored, '-'], 'Describe the synthetic screenshot.');
+  assert.notEqual(blankTurn.code, 0, 'Image with no readable text must not be forwarded');
+  assert.equal(requests.length, 0);
+  const headers = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+  const sendToolImage = image => fetch('http://127.0.0.1:' + port + '/v1/responses', {
+    method: 'POST', headers,
+    body: JSON.stringify({ model, input: [{ type: 'function_call_output', call_id: 'call_fixture', output: [image] }] }),
+  });
+  const tool = await sendToolImage({ type: 'input_image', image_url: 'data:image/png;base64,' + (await readFile(imagePath)).toString('base64') });
+  assert.equal(tool.status, 200);
+  await tool.text();
+  assert.equal(requests.length, 1);
+  const toolResult = requests[0].input[0];
+  assert.equal(toolResult.call_id, 'call_fixture');
+  assert.deepEqual(PNG.sync.read(Buffer.from(toolResult.output[0].image_url.split(',')[1], 'base64')).data, output.data);
+  requests = [];
+  const remote = await sendToolImage({ type: 'input_image', image_url: 'https://fixture.invalid/photo.png' });
+  assert.equal(remote.status, 422);
+  await remote.text();
+  const opaque = await sendToolImage({ type: 'input_image', file_id: 'file_fixture' });
+  assert.equal(opaque.status, 422);
+  await opaque.text();
+  assert.equal(requests.length, 0);
+  console.log(`Codex CLI ${expectedVersion} mock relay verified (text and image masking, SSE, denial before forwarding).`);
 } finally {
   gateway.closeAllConnections();
   if (gateway.listening) {

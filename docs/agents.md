@@ -25,4 +25,10 @@ Send an ordinary synthetic prompt first, then use the fictional [customer-suppor
 
 ## Optional Codex relay
 
-The relay handles supported text-based Responses requests through a dedicated local provider configuration. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
+The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. Native prompt hooks still check prompt text. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
+
+## Other coding agents
+
+A client that supports a configurable **OpenAI Responses API** endpoint can use the same automatic protection path if it sends inline PNG or JPEG data. Point that client at the loopback relay using base URL `http://127.0.0.1:8787/v1` and the relay token. The relay holds the upstream OpenAI API key separately. Verify the client and attachment flow with fictional data before relying on it.
+
+The relay handles OpenAI Responses requests. Other endpoints and provider protocols need their own integration. Native hooks can only inspect the data each client exposes, and a client may send attachments outside its prompt hook. Use the protected image from the browser composer with any client that accepts PNG attachments.

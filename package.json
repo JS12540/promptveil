@@ -1,6 +1,6 @@
 {
   "name": "promptveil",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "engines": {
@@ -11,7 +11,7 @@
     "dev": "npm run build:web && node scripts/serve-web.mjs",
     "build:web": "node scripts/build.mjs --web-only",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:security": "node --experimental-strip-types --test tests/core.test.ts tests/text-coverage.test.ts tests/gateway.test.ts tests/paste.test.ts tests/send.test.ts tests/scan-pause.test.ts tests/worker.test.ts",
+    "test:security": "node --experimental-strip-types --test tests/core.test.ts tests/image.test.ts tests/text-coverage.test.ts tests/gateway.test.ts tests/paste.test.ts tests/send.test.ts tests/scan-pause.test.ts tests/worker.test.ts",
     "build": "node scripts/build.mjs",
     "eval": "node --experimental-strip-types eval/evaluate.ts",
     "release:check": "node scripts/check-release.mjs",
@@ -19,6 +19,10 @@
   },
   "devDependencies": {
     "@types/node": "26.6.8",
+    "@types/pngjs": "6.0.5",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0",
+    "tesseract-wasm": "0.11.0",
     "typescript": "7.0.2"
   }
 }

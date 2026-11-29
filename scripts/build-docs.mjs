@@ -10,6 +10,7 @@ const groups = [
     ['usage/', 'Everyday usage', 'docs/usage.md'],
   ]],
   ['Use PromptVeil', [
+    ['images/', 'Protect an image', 'docs/image-guide.md'],
     ['cli/', 'Command-line reference', 'docs/cli.md'],
     ['agents/', 'Coding-agent setup', 'docs/agents.md'],
     ['troubleshooting/', 'Troubleshooting', 'docs/troubleshooting.md'],
@@ -31,6 +32,7 @@ export async function buildDocs(web, html, source, csp) {
   const docs = join(web, 'docs');
   await mkdir(docs, { recursive: true });
   await cp('apps/web/docs.css', join(docs, 'docs.css'));
+  await cp('docs/assets/image-guide', join(docs, 'assets/image-guide'), { recursive: true });
 
   const search = [];
   for (const [index, [route, label, file]] of pages.entries()) {

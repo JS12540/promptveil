@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -6,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { insertIntoFocusedEditor } from '../../apps/extension/insert.ts';
 
+const execute = promisify(execFile);
 const modulePath = process.env.BROWSER_MODULE || 'playwright';
 const { chromium } = await import(modulePath);
 const temp = await mkdtemp(join(tmpdir(), 'promptveil-browser-'));
@@ -38,6 +41,135 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end();
   }
 });
+
+
+async function imageFixture(page, mime = 'image/png', dark = false, blank = false) {
+  const data = await page.evaluate(({ mime, dark, blank }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1000;
+    canvas.height = 310;
+    const context = canvas.getContext('2d');
+    context.fillStyle = dark ? '#243346' : '#f9f8f5';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = dark ? '#ffffff' : '#202020';
+    context.font = '40px Arial';
+    if (!blank) {
+      context.fillText('Customer ID: 48372651', 30, 68);
+      context.fillText('Email: maya.patel@example.com', 30, 142);
+      context.fillText('Offer a $48 refund.', 30, 234);
+    }
+    return canvas.toDataURL(mime, 0.88).split(',')[1];
+  }, { mime, dark, blank });
+  return Buffer.from(data, 'base64');
+}
+
+async function verifyImageMask(page, input, mime) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Attach image' }).click(),
+  ]);
+  const started = performance.now();
+  await chooser.setFiles({ name: mime === 'image/png' ? 'fixture.png' : 'fixture.jpg', mimeType: mime, buffer: input });
+  await page.locator('#image-status').getByText(/Review the/).waitFor({ timeout: 25_000 });
+  console.log('Local OCR ' + mime + ' fixture: ' + Math.round(performance.now() - started) + ' ms');
+  const canvas = page.locator('#image-preview');
+  const pixels = await canvas.evaluate(element => {
+    const context = element.getContext('2d');
+    const black = (left, top, width, height) => {
+      const data = context.getImageData(left, top, width, height).data;
+      let count = 0;
+      for (let index = 0; index < data.length; index += 4) {
+        if (data[index] === 0 && data[index + 1] === 0 && data[index + 2] === 0 && data[index + 3] === 255) count++;
+      }
+      return count;
+    };
+    return [black(240, 25, 240, 55), black(155, 98, 550, 55), black(25, 190, 550, 64)];
+  });
+  assert.ok(pixels[0] > 1500 && pixels[1] > 2000, 'Synthetic ID and email regions must receive opaque masks');
+  assert.equal(pixels[2], 0, 'The neighboring refund line stays visible');
+  assert.equal(await page.getByRole('button', { name: 'Download protected PNG' }).isEnabled(), true);
+}
+
+
+async function verifyImageFailures(page) {
+  const field = page.getByLabel('Image file');
+  const download = page.getByRole('button', { name: 'Download protected PNG' });
+  await field.setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from('invalid image') });
+  await page.getByText('Choose a PNG or JPEG within the image size limits.').waitFor();
+  assert.equal(await download.isEnabled(), false);
+
+  await page.getByText('Protect an image', { exact: true }).click();
+  const buffer = await imageFixture(page, 'image/png', false, true);
+  await page.evaluate(base64 => {
+    const payload = Uint8Array.from(atob(base64), value => value.charCodeAt(0));
+    const clipboard = new DataTransfer();
+    clipboard.items.add(new File([payload], 'fixture.png', { type: 'image/png' }));
+    document.querySelector('#input').dispatchEvent(new ClipboardEvent('paste', {
+      clipboardData: clipboard, bubbles: true, cancelable: true,
+    }));
+  }, buffer.toString('base64'));
+  await page.getByText('No suggested masks. Add a mask to enable export.').waitFor({ timeout: 25_000 });
+  assert.equal(await download.isEnabled(), false);
+  await page.getByText('Add a mask manually', { exact: true }).click();
+  await page.getByLabel('Width', { exact: true }).fill('20');
+  await page.getByLabel('Height', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Add mask', exact: true }).click();
+  const share = page.getByRole('button', { name: 'Share protected image' });
+  await share.click();
+  await page.waitForFunction(() => Boolean(globalThis.sharedImage));
+  assert.deepEqual(await page.evaluate(() => globalThis.sharedImage), {
+    name: 'promptveil-protected.png', type: 'image/png', opaqueMask: true,
+  });
+  const [saved] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  const { PNG } = await import('../../dist/cli/package/apps/cli/vendor/pngjs/lib/png.js');
+  const result = PNG.sync.read(await readFile(await saved.path()));
+  assert.deepEqual(Array.from(result.data.subarray(0, 4)), [0, 0, 0, 255]);
+  const outside = (30 * result.width + 30) * 4;
+  assert.deepEqual(Array.from(result.data.subarray(outside, outside + 4)), [249, 248, 245, 255]);
+  await page.getByRole('button', { name: 'Clear image' }).click();
+  assert.equal(await download.isEnabled(), false);
+  assert.equal(await page.locator('#image-preview').isVisible(), false);
+  assert.equal(await share.isVisible(), false);
+  await page.getByLabel('Prompt', { exact: true }).evaluate(element => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['invalid image'], 'invalid.png', { type: 'image/png' }));
+    element.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  });
+  await page.getByText('Choose a PNG or JPEG within the image size limits.').waitFor();
+  assert.equal(await download.isEnabled(), false);
+}
+
+async function verifyImageCli(page, fixture) {
+  const file = join(temp, 'fixture.png');
+  const output = join(temp, 'protected.png');
+  await writeFile(file, fixture);
+  const cli = resolve('dist/cli/package/apps/cli/index.js');
+  await execute(process.execPath, [cli, 'protect-image', '--file', file, '--out', output]);
+  const { PNG } = await import('../../dist/cli/package/apps/cli/vendor/pngjs/lib/png.js');
+  const original = PNG.sync.read(fixture);
+  const protectedImage = PNG.sync.read(await readFile(output));
+  assert.equal(protectedImage.width, original.width);
+  assert.equal(protectedImage.height, original.height);
+  const { data, width } = protectedImage;
+  const black = (left, top, right, bottom) => {
+    let pixels = 0;
+    for (let y = top; y < bottom; y++) {
+      for (let x = left; x < right; x++) {
+        const index = (y * width + x) * 4;
+        if (data[index] === 0 && data[index + 1] === 0 && data[index + 2] === 0 && data[index + 3] === 255) pixels++;
+      }
+    }
+    return pixels;
+  };
+  assert.ok(black(240, 25, 480, 80) > 1500);
+  assert.ok(black(155, 98, 705, 153) > 2000);
+  assert.deepEqual(data.subarray(width * 4 * 190), original.data.subarray(width * 4 * 190));
+  await assert.rejects(execute(process.execPath, [cli, 'protect-image', '--file', file, '--out', output]), { code: 3 });
+  await writeFile(file, await imageFixture(page, 'image/png', false, true));
+  const blankOut = join(temp, 'blank-protected.png');
+  await assert.rejects(execute(process.execPath, [cli, 'protect-image', '--file', file, '--out', blankOut]), { code: 2 });
+  await assert.rejects(stat(blankOut), { code: 'ENOENT' });
+}
 
 async function scan(page) {
   await page.getByLabel('Prompt', { exact: true }).fill(supportPrompt);
@@ -226,6 +358,19 @@ try {
     const [original, protectedDraft] = await page.locator('.example dd').allTextContents();
     assert.equal(original, supportPrompt);
     assert.equal(protectedDraft, supportPrompt.replace(marker, '[Customer ID]').replace(sampleEmail, '[Email]'));
+    await page.getByRole('link', { name: 'Image protection guide' }).click();
+    assert.equal(new URL(page.url()).pathname, prefix + 'docs/images/');
+    await page.getByRole('heading', { name: 'Try it with a sample' }).waitFor();
+    const sample = page.getByRole('link', { name: 'Download the fictional support screenshot' });
+    const sampleURL = new URL(await sample.getAttribute('href'), page.url());
+    assert.equal((await context.request.get(sampleURL.href)).headers()['content-type'], 'image/png');
+    const screenshots = page.locator('img.guide-screenshot');
+    assert.equal(await screenshots.count(), 2);
+    await screenshots.last().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('img.guide-screenshot')].every(image => image.naturalWidth === 1280)
+    );
+    await page.goto(origin + prefix);
     await page.getByRole('link', { name: 'Privacy policy', exact: true }).click();
     assert.equal(new URL(page.url()).pathname, prefix + 'privacy/');
     await page.getByRole('heading', { name: 'PromptVeil Chrome extension privacy policy' }).waitFor();
@@ -262,6 +407,32 @@ try {
     await page.getByLabel('AI response').fill(output);
     await page.getByRole('button', { name: 'Restore placeholders' }).click();
     await page.waitForFunction(value => document.querySelector('#restore').value.includes(value), marker);
+    const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json());
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.short_name, 'PromptVeil');
+    const icon = manifest.icons.find(entry => entry.purpose === 'maskable');
+    assert.equal(icon.sizes, '512x512');
+    assert.equal(await page.evaluate(async src => {
+      const bitmap = await createImageBitmap(await (await fetch(src)).blob());
+      try { return bitmap.width === 512 && bitmap.height === 512; }
+      finally { bitmap.close(); }
+    }, icon.src), true);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({ files }) => files?.length === 1 });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files: [file] }) => {
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const pixels = context.getImageData(0, 0, 1, 1).data;
+        globalThis.sharedImage = { name: file.name, type: file.type, opaqueMask: pixels.join(',') === '0,0,0,255' };
+      } });
+    });
+    const fixture = await imageFixture(page);
+    await verifyImageCli(page, fixture);
     await context.setOffline(true);
     await page.reload();
     await scan(page);
@@ -270,6 +441,8 @@ try {
     await page.getByRole('button', { name: 'Scan prompt' }).click();
     await page.getByText('Protected text is ready.').waitFor();
     assert.equal(await page.getByLabel('Protected text').inputValue(), 'deployment:\n  custom_setting: [PV_REDACTED]\n  password: [PV_REDACTED]');
+    await verifyImageMask(page, fixture, 'image/png');
+    await verifyImageFailures(page);
     assert.equal(errors.length, 0, errors.join('\n'));
     assert.equal(requests.some(url => url.includes(marker)), false);
     assert.equal(requests.every(url => url.startsWith(origin + prefix) || url === 'https://provider.fixture.invalid/chat'), true);
@@ -294,6 +467,7 @@ try {
     popup.on('pageerror', error => errors.push(error.message));
     await popup.goto(`chrome-extension://${extensionID(publicKey)}/index.html`);
     await scan(popup);
+    await verifyImageMask(popup, await imageFixture(popup, 'image/jpeg', true), 'image/jpeg');
     assert.equal(errors.length, 0, errors.join('\n'));
     if (await popup.getByRole('button', { name: 'Insert into tab' }).isVisible()) {
       await popup.getByRole('button', { name: 'Insert into tab' }).click();

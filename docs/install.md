@@ -4,7 +4,7 @@ Use a tagged GitHub Release after publication, or build locally for prerelease t
 
 ## Build from source
 
-For the website and PWA, use Node.js 22.18 or later and run `npm run dev` from the repository root. Open `http://127.0.0.1:8000/`. Restart the command after editing source files. Use `npm run build:web` to produce just the deployable website in `dist/web/`.
+For the website and PWA, use Node.js 22.18 or later and install the pinned dependencies with `npx --yes pnpm@10.11.0 install --frozen-lockfile`, then run `npm run dev` from the repository root. Open `http://127.0.0.1:8000/`. Restart the command after editing source files. Use `npm run build:web` to produce just the deployable website in `dist/web/`.
 
 In the PWA, scan `Password: never-valid-fixture` and confirm the protected copy contains `Password: [PV_REDACTED]`. For JSON or line-based configuration, select **Mask all config values, including unknown fields** to redact values whose key names offer no privacy clues.
 
@@ -33,7 +33,7 @@ After reloading the extension and refreshing a supported chat tab, hover over **
 
 ### Debug native paste or Send
 
-1. Build with `npm run build`, reload PromptVeil in `chrome://extensions`, and refresh ChatGPT. The page button shows **Write with PromptVeil · G7**.
+1. Build with `npm run build`, reload PromptVeil in `chrome://extensions`, and refresh ChatGPT. The page button shows **Write with PromptVeil**.
 2. Type `Cusotmer id : 1234455` manually into a fresh ChatGPT draft. When you pause, a local notice should flag it while it is still editable.
 3. Press Enter once. The ID should become a `[PV_CUSTOMER_ID_…]` placeholder and the draft should remain in the composer. Repeat from a fresh raw draft with the Send arrow. Try pressing Enter immediately after typing to check the synchronous guard as well.
 4. From the chat tab, click the PromptVeil toolbar icon and select **Open guard diagnostics in a new tab**. Check **Chat editor**, **Typing scans flagged**, and the **Canceled** column for Enter or Send. **Copy report** copies only build information and event metadata. Keep the chat tab open and click **Refresh report** after another test.
@@ -43,7 +43,7 @@ For a missing response, check PromptVeil’s site access for ChatGPT and look fo
 ## Mobile
 
 1. Open the release website over HTTPS and choose **Open PromptVeil**.
-2. On Android Chrome, use the install action when it appears or look in the browser menu. On iPhone Safari, use **Share → Add to Home Screen** and enable **Open as Web App** when available.
+2. On Android Chrome, open the composer and tap **Install PromptVeil** when available. You can also use the Chrome menu and choose **Install app** or **Add to Home screen**. Confirm installation, then open the **PromptVeil** icon from your launcher or home screen. On iPhone Safari, use **Share → Add to Home Screen** and enable **Open as Web App** when available.
 3. Launch the app, wait for **Ready to scan offline**, enable airplane mode, and scan the synthetic example above. Copy the result and paste it in the destination when ready.
 
 If the offline message is missing, open the app once online and allow the offline setup to complete. Remove the app through your device's home-screen or app management controls. To clear cached web assets too, remove the site's data through browser settings.
@@ -53,7 +53,7 @@ If the offline message is missing, open the app once online and allow the offlin
 Install the release tarball or its local equivalent.
 
 ```sh
-npm install -g ./dist/cli/promptveil-0.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.1.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 promptveil scan --file ./sample.txt --json
@@ -79,7 +79,7 @@ Run `promptveil uninstall <agent> --apply` to remove the corresponding PromptVei
 
 ### Codex relay
 
-The relay is a separate prerelease route for supported text-based Responses requests. Use synthetic data until your configuration passes the smoke checks. Keep the provider's API key and a separate generated local token in your shell's environment. On a POSIX shell, generate the local relay token before starting the process.
+The relay is a separate prerelease route for supported Responses requests with text and inline PNG/JPEG images. Use synthetic data until your configuration passes the smoke checks. Keep the provider's API key and a separate generated local token in your shell's environment. On a POSIX shell, generate the local relay token before starting the process.
 
 ```sh
 export PROMPTVEIL_GATEWAY_TOKEN="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"

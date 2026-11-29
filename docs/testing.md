@@ -36,3 +36,9 @@ The security CI job runs the same deterministic matrix as `npm run test:security
 ## Release checks
 
 Test the unpacked extension on Chrome and Edge and record insertion versus copy separately for ChatGPT, Claude, Gemini, Grok, DeepSeek, and Perplexity. Install the web app on Android and iPhone and verify airplane-mode reload, protection, and clipboard use. Run both native guard smoke tests and a configured live Codex relay smoke test with synthetic inputs. Record observed versions, auth modes, results, and limitations in the [compatibility run log](../evidence/compatibility.md).
+
+## Image redaction checks
+
+The security suite checks OCR box mapping, pixel masks, uncertainty, and bounds. Packaged Chromium CI synthesizes light PNG and dark JPEG screenshots, runs offline web OCR and extension OCR, and runs the built terminal command against a generated fixture. It checks the sensitive regions, verifies that nearby refund text survives, and exercises unsupported input, manual masks, and exported PNGs. Release checks enforce the existing 3 MB extension and CLI archive budget.
+
+The pinned Codex executable attaches a synthetic PNG through the real client protocol. The mock upstream checks masked pixels and verifies that unreadable images cause zero upstream calls.

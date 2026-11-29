@@ -1,3 +1,4 @@
+import { mountImageComposer } from '../../../packages/ui/image.ts';
 import { mountComposer } from '../../../packages/ui/composer.ts';
 
 mountComposer({ redact: true });
@@ -12,6 +13,7 @@ window.addEventListener('beforeinstallprompt', event => {
     install.hidden = true;
   };
 });
+window.addEventListener('appinstalled', () => { install.hidden = true; });
 if ('serviceWorker' in navigator) {
   status.hidden = false;
   status.textContent = 'Preparing offline use…';
@@ -31,3 +33,5 @@ if ('serviceWorker' in navigator) {
     status.textContent = 'Offline setup unavailable.';
   });
 }
+
+mountImageComposer();

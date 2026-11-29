@@ -7,6 +7,7 @@ Scan a prompt in the private composer or run the site on your computer. The loca
 ```sh
 git clone https://github.com/JS12540/promptveil.git
 cd promptveil
+npx --yes pnpm@10.11.0 install --frozen-lockfile
 npm run dev
 ```
 

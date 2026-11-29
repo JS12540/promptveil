@@ -27,3 +27,7 @@ The extension uses named site access to run its paste and Send checks on support
 ## Contact
 
 For privacy questions, contact the maintainer through [PromptVeil on GitHub](https://github.com/JS12540/promptveil/issues). Keep real prompts, credentials, and personal information out of public issues.
+
+## Images you choose to protect
+
+When you open the image composer and choose or paste a PNG or JPEG, the extension processes its pixels and recognized text on your device. The preview remains in the current composer until you clear it, select another image, or close the composer. PromptVeil does not upload the source image or recognized text to its servers. Copying creates a protected PNG on your clipboard and downloading writes a protected PNG to your device. The service where you later attach it handles that copy under its own policy.

@@ -72,3 +72,6 @@ mark { background: #20564c; color: #c0ffe9; padding: .12rem .32rem; border-radiu
   .header-inner { align-items: flex-start; }
   nav { gap: .5rem 1rem; }
 }
+
+.image-guide-preview { margin: 0; }
+.image-guide-preview img { display: block; width: 100%; height: auto; border: 1px solid #30504a; border-radius: .9rem; }

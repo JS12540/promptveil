@@ -1,3 +1,4 @@
+import { mountImageComposer } from '../../packages/ui/image.ts';
 import { mountComposer } from '../../packages/ui/composer.ts';
 import { insertIntoFocusedEditor } from './insert.ts';
 import { scanPausePortName, waitForSendPause } from './scan-pause.ts';
@@ -68,3 +69,5 @@ if (diagnostics && tabId !== undefined) {
 } else if (diagnostics) {
   diagnostics.disabled = true;
 }
+
+mountImageComposer();

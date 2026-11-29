@@ -1,3 +1,4 @@
+import { maxImageRequestBytes, prepareImages, protectInlineImage } from './images.ts';
 import { createServer, type IncomingMessage } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
@@ -27,7 +28,7 @@ function contextLabel(field: string) {
   if (isCredentialField(label) || /^(?:customer (?:id|number)|account (?:id|number)|aadhaar(?: number| id)?|phone(?: number)?|mobile(?: number)?|card(?: number)?|upi(?: id)?|(?:full|legal|patient|customer) name|(?:street|home|mailing|billing|shipping) address|date of birth|birth date|dob|ssn|social security number)$/.test(label)) return label;
 }
 
-export function sanitizeRequest(body: unknown) {
+export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json>) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('invalid_request');
   const request = body as Record<string, Json>;
   if (typeof request.model !== 'string' || !(typeof request.input === 'string' || Array.isArray(request.input))) throw new Error('invalid_request');
@@ -76,6 +77,9 @@ export function sanitizeRequest(body: unknown) {
     }
     if (Array.isArray(value)) return value.map(item => visit(item, field, depth + 1, toolData, toolOutput));
     if (value && typeof value === 'object') {
+      const image = images?.get(value);
+      if (image) return image;
+      if (value.type === 'input_image') throw new Error('unsupported_image');
       if ((!toolData && typeof value.type === 'string' && !supportedTypes.has(value.type)) || Object.hasOwn(value, 'encrypted_content')) throw new Error('unsupported_request');
       const environmentMap = toolOutput && /^(?:env|environ|environment|env[_-]?vars|environment[_-]?variables)$/i.test(field);
       return Object.fromEntries(Object.entries(value).map(([key, child]) => {
@@ -116,6 +120,7 @@ function authorized(request: IncomingMessage, token: string) {
 
 export function createGateway({ token, apiKey, forward = fetch }: { token: string; apiKey: string; forward?: typeof fetch }) {
   if (!token || !apiKey || token === apiKey) throw new Error('Separate gateway credentials are required.');
+  let imageBusy = false;
   const server = createServer({ requestTimeout: 30_000 }, async (request, response) => {
     const fail = (status: number, code: string) => {
       if (response.destroyed) return;
@@ -129,13 +134,31 @@ export function createGateway({ token, apiKey, forward = fetch }: { token: strin
     if (request.method !== 'POST' || request.url !== '/v1/responses') return fail(404, 'unsupported_route');
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) return fail(415, 'unsupported_media_type');
     let sanitized: object;
+    const abort = new AbortController();
+    response.once('close', () => abort.abort());
     try {
-      sanitized = sanitizeRequest(JSON.parse(await readBody(request)));
+      const text = await readBody(request, maxImageRequestBytes);
+      const body: unknown = JSON.parse(text);
+      const { jobs, replacements } = prepareImages(body);
+      if (!jobs.length && Buffer.byteLength(text) > requestLimit) throw new Error('input_too_large');
+      sanitized = sanitizeRequest(body, replacements);
+      if (jobs.length) {
+        if (imageBusy) return fail(429, 'image_scan_busy');
+        imageBusy = true;
+        try {
+          const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(20_000)]);
+          for (const { node, bytes, format } of jobs) {
+            const png = await protectInlineImage(bytes, format, signal);
+            node.image_url = 'data:image/png;base64,' + Buffer.from(png).toString('base64');
+          }
+        } finally {
+          imageBusy = false;
+        }
+      }
     } catch {
       return fail(422, 'request_not_forwarded');
     }
-    const abort = new AbortController();
-    response.once('close', () => abort.abort());
+    if (abort.signal.aborted) return;
     try {
       const upstream = await forward('https://api.openai.com/v1/responses', {
         method: 'POST',

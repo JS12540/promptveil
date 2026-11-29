@@ -27,5 +27,6 @@ jobs:
           package-manager-cache: false
       - run: node --version
       - run: npm test
+      - run: npx --yes pnpm@10.11.0 install --frozen-lockfile
       - run: npm run build
       - run: npm run release:check

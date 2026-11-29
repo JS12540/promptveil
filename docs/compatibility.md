@@ -21,3 +21,5 @@ Document browser and OS versions, provider URL, auth mode, and insertion versus 
 Live ChatGPT testing of G4 confirmed that standard customer ID labels were masked and two misspelled labels escaped. The G5 regression tests cover both spellings, and the diagnostics tab exposes typing scans and canceled gestures. Live G5 verification is pending. [G5 audit](../evidence/audit/chrome-typing-diagnostics.md)
 
 The packaged PWA caches its scan worker and module dependencies within the composer service worker scope for offline reloads.
+
+The shared text test matrix exercises selected localized customer ID and date-of-birth labels, Unicode digits, and source and dotenv forms. See the [coverage matrix](testing.md#multilingual-and-configuration-coverage) for exact languages and fixture boundaries.

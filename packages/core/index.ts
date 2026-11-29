@@ -2,7 +2,7 @@ import type { Action, Finding, Result, Review } from '../contracts/index.ts';
 
 export const maxInput = 65_536;
 type Rule = [type: string, action: Action, pattern: RegExp, capture?: true | number, validate?: (value: string, match: RegExpExecArray) => boolean];
-const credentialLabel = '(?:password|passwd|passphrase|token|secret|(?:api|access|secret|account|subscription|private|encryption|signing)[_ -]?key|(?:access|auth|bearer|refresh|session|personal[_ -]?access)[_ -]?token|(?:client|api|app|webhook|signing|consumer|access[_ -]?key)[_ -]?secret|secret[_ -]?access[_ -]?key)';
+const credentialLabel = '(?:password|pasword|passwrod|passowrd|passwd|passphrase|token|secret|(?:api|access|secret|account|subscription|private|encryption|signing)[_ -]?key|(?:access|auth|bearer|refresh|session|personal[_ -]?access)[_ -]?token|(?:client|api|app|webhook|signing|consumer|access[_ -]?key)[_ -]?secret|secret[_ -]?access[_ -]?key)';
 const credentialField = '(?:[a-z][a-z0-9]{0,31}[_-]){0,4}' + credentialLabel;
 const credentialFieldPattern = new RegExp('^' + credentialField + '$', 'i');
 export const isCredentialField = (label: string) => credentialFieldPattern.test(label);
@@ -10,7 +10,7 @@ const assignment = '(?:=>|:=|=(?!=)|:(?!:))[ \\t]{0,12}';
 const credentialPrefix = '(?<![\\w-])' + credentialField + '["\']?[\\]\\x20\\t]{0,8}(?::[ \\t]*[a-z][\\w.<>?]{0,63}(?:\\[\\])?[ \\t]*=(?!=)[ \\t]*|' + assignment + ')';
 const credentialAssignment = new RegExp(credentialPrefix + '["\']?([^\\s"\'<>;,]{4,256})', 'gi');
 const credentialStart = new RegExp(credentialPrefix, 'gi');
-const dotenvStart = /^(?:[ \t]*\d+(?:[ \t]*[|:][ \t]*|\t+))?[ \t]*(?:export[ \t]+)?[a-z_][a-z0-9_]*[ \t]*=[ \t]*(?!=)/gim;
+const dotenvStart = /^\uFEFF?(?:[ \t]*\d+(?:[ \t]*[|:][ \t]*|\t+))?[ \t]*(?:export[ \t]+)?[a-z_][a-z0-9_]*[ \t]*=[ \t]*(?!=)/gim;
 const configStart = /^[ \t]*(?:-[ \t]+)?(?:["'][\w.-]+["']|[a-z_][\w.-]*)[ \t]*(?:=(?!=)|:[ \t])([ \t]*)/gim;
 const environmentWrite = /\b(?:(?:process\.env|os\.environ|ENV)(?:\.[a-z_]\w*|\[[ \t]*["'][a-z_]\w*["'][ \t]*\])|env:[a-z_]\w*)[ \t]*=(?!=)[ \t]*/gi;
 const environmentSetter = /\b(?:setenv|os\.Setenv|std::env::set_var|Environment\.SetEnvironmentVariable|System\.setProperty)\([ \t]*["'][a-z_][\w.-]*["'][ \t]*,[ \t]*(?=["'`])/gi;
@@ -73,14 +73,30 @@ const rules: Rule[] = [
   ['date_of_birth', 'mask', /\b(?:date[ _-]+of[ _-]+birth|birth[ _-]+date|dob)["']?[ \t]*[:=][ \t]*["']?(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})\b/gi, true],
   ['ssn', 'mask', /\b(?:ssn|social[ _-]+security[ _-]+(?:number|no))["']?[ \t]*[:=][ \t]*["']?(\d{3}[- ]?\d{2}[- ]?\d{4})\b/gi, true],
   ['card', 'mask', /\b(?:card(?:\s+number)?)(?:\s+is|\s*[:=])\s*(\d(?:[ -]?\d){12,18})(?!\d)/gi, true, luhn],
+  // Keep localized rules label-anchored so ordinary numbers and prose stay intact.
+  ['customer_id', 'mask', /(?<![\p{L}\p{M}\p{N}_])(?:ID de cliente|identifiant client|Kundennummer|ID do cliente|ग्राहक आईडी|معرّف العميل|客户编号|顧客番号|고객 번호)[ \t]*[:=：]\s*([a-z0-9-]{4,64})(?![\p{L}\p{M}\p{N}_-])/giu, true, value => /\d/.test(value)],
+  ['date_of_birth', 'mask', /(?<![\p{L}\p{M}\p{N}_])(?:fecha de nacimiento|date de naissance|Geburtsdatum|data de nascimento|जन्म तिथि|تاريخ الميلاد|出生日期|生年月日|생년월일)[ \t]*[:=：]\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})(?![\p{L}\p{M}\p{N}_])/giu, true],
   ['bank_routing', 'review', /\bIFSC\s*[:=]\s*([A-Z]{4}0[A-Z0-9]{6})\b/gi, true],
 ];
 const priority = { review: 0, mask: 1, block: 2 };
 
+// BMP decimal digits have the same UTF-16 width as ASCII digits. Keep offsets
+// stable for findings in the original text, including when it contains emoji.
+const decimalDigit = /^\p{Nd}$/u;
+const digitValues = new Map<string, string>();
+
 function normalizeDigits(text: string) {
-  return text.replace(/[٠-٩۰-۹०-९০-৯０-９]/g, digit => String(digit.charCodeAt(0) - (
-    digit <= '٩' ? 0x660 : digit <= '۹' ? 0x6f0 : digit <= '९' ? 0x966 : digit <= '৯' ? 0x9e6 : 0xff10
-  )));
+  return text.replace(/\p{Nd}/gu, digit => {
+    if (digit.length !== 1 || digit <= '9') return digit;
+    const cached = digitValues.get(digit);
+    if (cached !== undefined) return cached;
+    const code = digit.charCodeAt(0);
+    let first = code;
+    while (decimalDigit.test(String.fromCharCode(first - 1))) first--;
+    const value = String((code - first) % 10);
+    digitValues.set(digit, value);
+    return value;
+  });
 }
 
 function detect(text: string, redactAssignments = false) {

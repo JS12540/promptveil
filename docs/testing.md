@@ -24,6 +24,15 @@ For npm, use `npm test`, `npm run test:security`, `npm run build`, `npm run eval
 
 Run both installed agent clients against isolated synthetic settings with `node tests/e2e/native.mjs claude-code codex`. Use `node tests/e2e/codex.mjs` to verify the pinned Codex client against the local mock in an environment that permits loopback sockets. CI also runs the packaged Playwright browser checks.
 
+## Multilingual and configuration coverage
+
+The security CI job runs the same deterministic matrix as `npm run test:security`. Its fixtures use synthetic text and assert both sensitive-value removal and preservation of unrelated text.
+
+- **Localized labels** test customer ID and date of birth in Spanish, French, German, Portuguese, Hindi, Arabic, Chinese, Japanese, and Korean. The matrix combines label variants with separators, wrapped values, and LF and CRLF line endings.
+- **Multilingual context** crosses every baseline evaluation family with Spanish, French, German, Portuguese, Hindi, Bengali, Arabic, Chinese, Japanese, Korean, Russian, and Thai surrounding prose. Localized prose and native label recognition are separate coverage dimensions.
+- **Configuration** checks UTF-8 BOM, shell export and numbered snippets, quoting, comments, and multiline values for dotenv. Source fixtures cover JavaScript, TypeScript, Python, Go, Kotlin, Java, C, C#, Rust, Ruby, PHP, and PowerShell, with Dockerfile, YAML, TOML, INI, Java properties, and JSON variants. These are tests of specific syntax forms.
+- **Regression tests** check original UTF-16 spans for non-ASCII decimal digits and preserve known placeholders, environment lookups, and ordinary currency amounts.
+
 ## Release checks
 
 Test the unpacked extension on Chrome and Edge and record insertion versus copy separately for ChatGPT, Claude, Gemini, Grok, DeepSeek, and Perplexity. Install the web app on Android and iPhone and verify airplane-mode reload, protection, and clipboard use. Run both native guard smoke tests and a configured live Codex relay smoke test with synthetic inputs. Record observed versions, auth modes, results, and limitations in the [compatibility run log](../evidence/compatibility.md).

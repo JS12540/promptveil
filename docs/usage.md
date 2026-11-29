@@ -14,3 +14,5 @@ The browser composer keeps its restoration map in memory. Closing or clearing th
 Balanced mode allows the composer to collect review decisions. Strict mode blocks unresolved review cases. A strong credential match blocks transfer in either mode. The CLI uses status codes `0` for success, `2` for block or required review, and `3` for errors. Inspect matches through `promptveil scan --json` for finding offsets and types without the matched values.
 
 PromptVeil's detection covers its implemented rule formats. Check protected text yourself before sharing. See the [threat model](threat-model.md) and [installation guide](install.md).
+
+The text scanner recognizes the localized customer ID and date-of-birth labels listed in the [testing guide](testing.md#multilingual-and-configuration-coverage), including common ASCII and full-width separators. Decimal digits in the Basic Multilingual Plane are normalized for numeric matching while preserving the original text offsets. Common password-label misspellings are recognized when explicitly assigned a value. Use dotenv redaction for supported environment-file assignment forms, including files starting with a UTF-8 BOM.

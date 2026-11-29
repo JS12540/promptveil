@@ -23,3 +23,5 @@ Extended shared PII and credential detection and added a Gemini CLI prompt hook.
 Added shared redaction for the PWA, terminal stdin, and supported Codex relay tool results. [PS-016](../sessions/PS-016.md)
 
 Expanded shared redaction to common source and configuration syntax. [PS-017](../sessions/PS-017.md)
+
+See [PS-027](../sessions/PS-027.md) for multilingual and configuration scanner coverage and verification.

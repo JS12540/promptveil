@@ -49,3 +49,5 @@ The public customer-support example and its browser verification are recorded in
 The generated documentation hub and its verification are recorded in [PS-025](../sessions/PS-025.md).
 
 See [PS-026](../sessions/PS-026.md) for the Chrome extension privacy policy and packaged browser verification.
+
+See [PS-027](../sessions/PS-027.md) for multilingual and configuration scanner coverage and verification.

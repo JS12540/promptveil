@@ -178,6 +178,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - run: npx --yes pnpm@10.11.0 install --frozen-lockfile
       - name: Test privacy and security boundaries
         run: npm run test:security
       - name: Scan Git history for secrets

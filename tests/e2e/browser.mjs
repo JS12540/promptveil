@@ -6,6 +6,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
+import { PNG } from 'pngjs';
 import { insertIntoFocusedEditor } from '../../apps/extension/insert.ts';
 
 const execute = promisify(execFile);
@@ -334,6 +335,143 @@ async function verifyProtectedPaste(context, popup) {
   }
 }
 
+async function verifyNativeAttachments(context) {
+  const origin = 'https://chatgpt.com';
+  const page = await context.newPage();
+  const documentPath = resolve('tests/fixtures/identity-document.png');
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await page.route(origin + '/attachment-fixture', route => route.fulfill({
+      contentType: 'text/html',
+      body: `<main style="height:300px"><form>
+        <div id="prompt-textarea" role="textbox" contenteditable="true" style="min-height:48px">Attachment fixture</div>
+        <label>Upload <input type="file" multiple></label><button data-testid="send-button">Send</button>
+        </form></main><script>
+        window.attachments = [];
+        const add = (source, files) => {
+          for (const file of files ?? []) window.attachments.push({ source, name: file.name, file });
+        };
+        window.addEventListener('input', event => add('input', event.target.files), true);
+        window.addEventListener('change', event => add('change', event.target.files), true);
+        window.addEventListener('paste', event => add('paste', event.clipboardData.files), true);
+        window.addEventListener('dragover', event => event.preventDefault());
+        window.addEventListener('drop', event => { event.preventDefault(); add('drop', event.dataTransfer.files); }, true);
+        document.querySelector('form').addEventListener('submit', event => { event.preventDefault(); });
+        </script>`,
+    }));
+    await page.goto(origin + '/attachment-fixture');
+    await page.getByRole('button', { name: 'Write with PromptVeil' }).waitFor();
+    const picker = page.getByLabel('Upload');
+    const blocked = page.getByText('PromptVeil blocked a possible identity document.');
+    const checking = page.getByText('PromptVeil is checking your attachment locally…');
+    await picker.setInputFiles(documentPath);
+    await blocked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments), []);
+    assert.equal(await picker.evaluate(input => input.files.length), 0);
+
+    const editor = page.getByRole('textbox');
+    const pasteImage = async path => {
+      await page.evaluate(async data => {
+        const png = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+      }, (await readFile(path)).toString('base64'));
+      await editor.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
+    };
+    await pasteImage(documentPath);
+    await checking.waitFor();
+    await blocked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments), []);
+
+    const client = await context.newCDPSession(page);
+    const dropImage = async path => {
+      const drag = { x: 32, y: 60, data: { items: [], files: [path], dragOperationsMask: 1 } };
+      for (const type of ['dragEnter', 'dragOver', 'drop']) await client.send('Input.dispatchDragEvent', { ...drag, type });
+    };
+    await dropImage(documentPath);
+    await checking.waitFor();
+    await blocked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments), []);
+
+    const sensitivePath = resolve('tests/fixtures/agent-image.png');
+    const masked = page.getByText('PromptVeil masked sensitive text and attached the protected image.');
+    for (const attach of [path => picker.setInputFiles(path), pasteImage, dropImage]) {
+      await attach(sensitivePath);
+      await masked.waitFor({ timeout: 25_000 });
+    }
+    const received = await page.evaluate(() => Promise.all(window.attachments.splice(0).map(({ file, source, name }) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ source, name, data: reader.result.split(',')[1] });
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      }))));
+    assert.deepEqual(received.map(({ source, name }) => [source, name]),
+      ['input', 'change', 'paste', 'drop'].map(source => [source, 'promptveil-protected.png']));
+    const original = PNG.sync.read(await readFile(sensitivePath));
+    for (const { data } of received) {
+      const output = PNG.sync.read(Buffer.from(data, 'base64'));
+      assert.deepEqual([output.width, output.height], [original.width, original.height]);
+      for (const [x, y] of [[300, 50], [260, 125]]) {
+        const index = (y * output.width + x) * 4;
+        assert.deepEqual([...output.data.subarray(index, index + 4)], [0, 0, 0, 255]);
+      }
+      assert.deepEqual(output.data.subarray(output.width * 4 * 190), original.data.subarray(original.width * 4 * 190));
+    }
+
+    const fixtureFile = async (name, lines) => {
+      const data = await page.evaluate(lines => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1000;
+        canvas.height = 220;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, 1000, 220);
+        context.fillStyle = '#000';
+        context.font = '40px Arial';
+        lines.forEach((line, i) => context.fillText(line, 32, 80 + i * 70));
+        return canvas.toDataURL('image/png').split(',')[1];
+      }, lines);
+      const path = join(temp, name + '.png');
+      await writeFile(path, Buffer.from(data, 'base64'));
+      return path;
+    };
+    for (const [name, title] of [
+      ['pan', 'Permanent Account Number Card'], ['passport', 'Passport'],
+      ['licence', 'Driver License'], ['national-id', 'Documento Nacional de Identidad'],
+    ]) {
+      await picker.setInputFiles(await fixtureFile(name, [title, 'SYNTHETIC TEST DOCUMENT']));
+      await blocked.waitFor({ timeout: 25_000 });
+      assert.deepEqual(await page.evaluate(() => window.attachments), []);
+    }
+    const statement = await fixtureFile('statement', ['Details of Statement', 'Savings Account']);
+    await picker.setInputFiles(statement);
+    await page.getByText('PromptVeil blocked a possible financial document.').waitFor({ timeout: 25_000 });
+    const blankPath = join(temp, 'no-readable-text.png');
+    await writeFile(blankPath, await imageFixture(page, 'image/png', false, true));
+    await picker.setInputFiles(blankPath);
+    await page.getByText('PromptVeil blocked an attachment it could not verify. Use a readable PNG or JPEG.').waitFor({ timeout: 25_000 });
+    const cleanPath = await fixtureFile('clean-forecast', ['Weekend forecast: Sunny skies.', 'Carry an umbrella on Monday.']);
+    await picker.setInputFiles([sensitivePath, documentPath]);
+    await blocked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments), []);
+    const checked = page.getByText('PromptVeil checked the attachment locally.');
+    await picker.setInputFiles(cleanPath);
+    await checked.waitFor({ timeout: 25_000 });
+    await pasteImage(cleanPath);
+    await checking.waitFor();
+    await checked.waitFor({ timeout: 25_000 });
+    await dropImage(cleanPath);
+    await checking.waitFor();
+    await checked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments.map(({ source, name }) => [source, name])),
+      ['input', 'change', 'paste', 'drop'].map(source => [source, 'promptveil-checked.png']));
+    await client.detach();
+    console.log('Native file picker, clipboard and drop replayed only protected image pixels and withheld synthetic IDs.');
+  } finally {
+    await page.close();
+  }
+}
+
 function extensionID(publicKey) {
   return createHash('sha256').update(publicKey).digest('hex').slice(0, 32)
     .replace(/[0-9a-f]/g, digit => String.fromCodePoint('a'.codePointAt(0) + Number.parseInt(digit, 16)));
@@ -358,6 +496,16 @@ try {
     const [original, protectedDraft] = await page.locator('.example dd').allTextContents();
     assert.equal(original, supportPrompt);
     assert.equal(protectedDraft, supportPrompt.replace(marker, '[Customer ID]').replace(sampleEmail, '[Email]'));
+    const examples = page.locator('#protect-images img');
+    assert.equal(await examples.count(), 3);
+    await examples.last().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.querySelectorAll('#protect-images img')]
+      .every(image => image.naturalWidth === 960 && image.naturalHeight === 520));
+    await page.setViewportSize({ width: 390, height: 800 });
+    const figures = page.locator('.image-comparison figure');
+    assert.ok((await figures.first().boundingBox()).y < (await figures.last().boundingBox()).y);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByRole('link', { name: 'Image protection guide' }).click();
     assert.equal(new URL(page.url()).pathname, prefix + 'docs/images/');
     await page.getByRole('heading', { name: 'Try it with a sample' }).waitFor();
@@ -365,11 +513,15 @@ try {
     const sampleURL = new URL(await sample.getAttribute('href'), page.url());
     assert.equal((await context.request.get(sampleURL.href)).headers()['content-type'], 'image/png');
     const screenshots = page.locator('img.guide-screenshot');
-    assert.equal(await screenshots.count(), 2);
-    await screenshots.last().scrollIntoViewIfNeeded();
+    assert.equal(await screenshots.count(), 5);
+    for (const screenshot of await screenshots.all()) await screenshot.scrollIntoViewIfNeeded();
     await page.waitForFunction(() =>
-      [...document.querySelectorAll('img.guide-screenshot')].every(image => image.naturalWidth === 1280)
+      [...document.querySelectorAll('img.guide-screenshot')].every(image => image.naturalWidth >= 960)
     );
+    for (const name of ['Download the fictional support ticket', 'Download the fictional ID specimen']) {
+      const path = await page.getByRole('link', { name }).getAttribute('href');
+      assert.equal((await context.request.get(new URL(path, page.url()).href)).headers()['content-type'], 'image/png');
+    }
     await page.goto(origin + prefix);
     await page.getByRole('link', { name: 'Privacy policy', exact: true }).click();
     assert.equal(new URL(page.url()).pathname, prefix + 'privacy/');
@@ -474,6 +626,7 @@ try {
       await popup.getByText('Insertion unavailable. Use Copy protected text.').waitFor();
     }
     await verifyProtectedPaste(extensionContext, popup);
+    await verifyNativeAttachments(extensionContext);
   } finally {
     await extensionContext.close();
   }

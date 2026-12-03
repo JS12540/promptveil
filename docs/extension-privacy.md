@@ -22,12 +22,14 @@ If you choose **Copy protected text**, the result is written to your device's cl
 
 ## Site access and your choices
 
-The extension uses named site access to run its paste and Send checks on supported AI chat sites. It uses active-tab access and scripting for user-initiated draft insertion and the browser side panel for its private composer. You can manage site access, disable the extension, or remove it from Chrome's extensions page.
+The extension uses named site access to run its paste, Send, and attachment checks on supported AI chat sites. It uses active-tab access and scripting for user-initiated draft insertion and the browser side panel for its private composer. It uses the offscreen permission to run its bundled local OCR worker for native attachments. You can manage site access, disable the extension, or remove it from Chrome's extensions page.
 
 ## Contact
 
 For privacy questions, contact the maintainer through [PromptVeil on GitHub](https://github.com/JS12540/promptveil/issues). Keep real prompts, credentials, and personal information out of public issues.
 
 ## Images you choose to protect
+
+When you select, paste, or drop files on a supported chat page, the extension can hold them for a local scan. It processes file bytes and OCR results in memory. It masks detected sensitive text on an image that passes the check and passes a newly encoded PNG to the chat page through the attachment control. Possible identity or financial documents and files it cannot verify stay blocked. The chat provider handles the PNG it receives.
 
 When you open the image composer and choose or paste a PNG or JPEG, the extension processes its pixels and recognized text on your device. The preview remains in the current composer until you clear it, select another image, or close the composer. PromptVeil does not upload the source image or recognized text to its servers. Copying creates a protected PNG on your clipboard and downloading writes a protected PNG to your device. The service where you later attach it handles that copy under its own policy.

@@ -21,3 +21,5 @@ See [PS-026](../sessions/PS-026.md) for the Chrome extension privacy policy and 
 See [PS-031](../sessions/PS-031.md) for the 1.1.0 artifacts, store screenshots, and remaining manual checks.
 
 See [PS-032](../sessions/PS-032.md) for verified 1.1.0 store screenshots and the local YouTube Short.
+
+See [PS-035](../sessions/PS-035.md) for the 1.2.0 release artifacts and remaining publication steps.

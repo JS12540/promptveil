@@ -59,3 +59,9 @@ See [PS-029](../sessions/PS-029.md) for automatic Codex image protection and its
 See [PS-030](../sessions/PS-030.md) for the image attachment controls and Android launcher icon checks.
 
 See [PS-031](../sessions/PS-031.md) for the packaged image guide and 1.1.0 verification.
+
+See [PS-033](../sessions/PS-033.md) for synthetic document screening and native attachment regression checks.
+
+See [PS-034](../sessions/PS-034.md) for the pixel-level attachment replay and blocking checks.
+
+See [PS-035](../sessions/PS-035.md) for the before-and-after assets and responsive website checks.

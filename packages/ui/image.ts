@@ -1,5 +1,5 @@
-import { OCRClient, layoutFlags } from 'tesseract-wasm';
-import { checkEncodedImage, checkImageDimensions, imageMasks, maxImageBytes, type Box } from '../core/image.ts';
+import { checkEncodedImage, checkImageDimensions, maxImageBytes, type Box } from '../core/image.ts';
+import { scanImageBitmap } from './ocr.ts';
 
 export function mountImageComposer() {
   const panel = document.querySelector<HTMLDetailsElement>('#image-composer')!;
@@ -17,7 +17,6 @@ export function mountImageComposer() {
   let generation = 0;
   let shareRevision = 0;
   let shareFile: File | undefined;
-  let worker: OCRClient | undefined;
   let activeFetch: AbortController | undefined;
   let selection: { pointer: number; x: number; y: number } | undefined;
 
@@ -30,8 +29,6 @@ export function mountImageComposer() {
     activeFetch?.abort();
     activeFetch = undefined;
     selection = undefined;
-    void worker?.destroy().catch(() => {});
-    worker = undefined;
     input.value = '';
     attach.setAttribute('aria-expanded', String(panel.open));
     canvas.width = canvas.height = 1;
@@ -45,9 +42,8 @@ export function mountImageComposer() {
     reset();
     const current = generation;
     const controller = activeFetch = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
     let ready = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let client: OCRClient | undefined;
     status.textContent = 'Scanning image locally…';
     try {
       if (file.size > maxImageBytes) throw new Error('Image exceeds the file limit');
@@ -69,31 +65,14 @@ export function mountImageComposer() {
 
       const bitmap = await createImageBitmap(canvas);
       try {
-        const scanImage = async () => {
-          const [model, wasm] = await Promise.all([
-            fetch(new URL('./ocr/eng.traineddata.gz', import.meta.url), { signal: controller.signal }),
-            fetch(new URL('./ocr/tesseract-core.wasm', import.meta.url), { signal: controller.signal }),
-          ]);
-          if (!wasm.ok) throw new Error('OCR engine unavailable');
-          const wasmBinary = await wasm.arrayBuffer();
-          if (controller.signal.aborted || current !== generation) throw new Error('Image changed');
-          client = worker = new OCRClient({ wasmBinary });
-          if (!model.ok || !model.body) throw new Error('OCR model unavailable');
-          const decompressed = model.body.pipeThrough(new DecompressionStream('gzip'));
-          await client!.loadModel(await new Response(decompressed).arrayBuffer());
-          await client!.loadImage(bitmap);
-          return client!.getTextBoxes('word');
-        };
-        const timeout = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('OCR timed out')), 20_000);
-        });
-        const words = await Promise.race([scanImage(), timeout]);
+        const { boxes, uncertain, documentKind } = await scanImageBitmap(bitmap, controller.signal);
         if (current !== generation) return;
-        const { boxes, uncertain } = imageMasks(words, layoutFlags.StartOfLine, canvas.width, canvas.height);
         for (const box of boxes) paint(box);
         copy.disabled = download.disabled = boxes.length === 0;
         if (boxes.length) void prepareShare();
-        status.textContent = boxes.length
+        status.textContent = documentKind
+          ? 'Possible sensitive document. Manually review the whole image, including any portraits or codes.'
+          : boxes.length
           ? (uncertain ? 'Review the suggested masks. Some text was hard to read.' : 'Review the masked image before sharing.')
           : 'No suggested masks. Add a mask to enable export.';
       } finally {
@@ -107,7 +86,6 @@ export function mountImageComposer() {
       clearTimeout(timer);
       controller.abort();
       if (activeFetch === controller) activeFetch = undefined;
-      if (worker === client) { void client?.destroy().catch(() => {}); worker = undefined; }
       if (current === generation) manual.disabled = !ready;
     }
   }

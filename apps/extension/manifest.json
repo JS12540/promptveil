@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "PromptVeil",
-  "version": "1.1.0",
-  "description": "Protect supported identifiers and credentials before sharing prompts.",
+  "version": "1.2.0",
+  "description": "Mask sensitive text in prompts and screenshots before sharing with supported AI chats.",
   "permissions": [
     "activeTab",
+    "offscreen",
     "scripting",
     "sidePanel"
   ],

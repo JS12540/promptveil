@@ -6,6 +6,23 @@ export const maxImagePixels = 12_000_000;
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type OcrWord = { rect: Box; flags: number; confidence: number; text: string };
 
+// Document-level signals matter even when only one field is readable. An ID
+// can also carry a portrait, barcode, or data in a script the OCR missed.
+export function looksLikeIdentityDocument(text: string) {
+  const normalized = text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').toLowerCase();
+  return /\b(?:aadha{1,2}r|uidai|unique identification authority of india|permanent account number(?: card)?|passport|passeport|pasaporte|passaporte|reisepass|passaporto|national (?:identity|identification|id) card|identity card|carte (?:nationale d.identite|d.identite)|documento (?:nacional de identidad|de identificacao)|cedula de identidad|personalausweis|carta d.identita|residence permit|residency card|(?:driver(?:['’]?s)?|driving) licen[cs]e|voter (?:id|identity) card)\b/.test(normalized) ||
+    /\b(?:income tax department|government of india)\b[\s\S]*\b[A-Z]{5}\s*\d{4}\s*[A-Z]\b/i.test(normalized) ||
+    /^\s*(?:P[<A-Z]|[IAC][<A-Z]|V[<A-Z])[A-Z]{3}[A-Z0-9<]{7,}<<[A-Z0-9<]{3,}/m.test(
+      text.normalize('NFKC').toUpperCase().split('\n').map(line => line.replace(/[ \t]/g, '')).join('\n')
+    );
+}
+
+export function looksLikeFinancialDocument(text: string) {
+  const normalized = text.replace(/\s+/g, ' ');
+  return /\b(?:bank statement|statement of account|account statement|details of statement)\b/i.test(normalized) &&
+    /\b(?:account number|account holder|account name|account details|savings account|iban|ifsc|statement period)\b/i.test(normalized);
+}
+
 export function imageFormat(bytes: Uint8Array) {
   if (bytes.length > maxImageBytes) return undefined;
   if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)) return 'png';
@@ -70,7 +87,9 @@ export function imageMasks(words: OcrWord[], startOfLine: number, width: number,
     boxes.push({ left: Math.max(0, left - 3), top: Math.max(0, top - 3),
       right: Math.min(width, right + 3), bottom: Math.min(height, bottom + 3) });
   }
-  return { boxes, uncertain: uncertain || !spans.length };
+  const documentKind = looksLikeIdentityDocument(text) ? 'identity' :
+    looksLikeFinancialDocument(text) ? 'financial' : undefined;
+  return { boxes, uncertain: uncertain || !spans.length, documentKind };
 }
 
 export function applyImageMasks(pixels: Uint8Array | Uint8ClampedArray, width: number, boxes: Box[]) {

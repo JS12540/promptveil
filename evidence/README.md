@@ -53,3 +53,9 @@ For substantive work, create an issue, select model and effort, run Codex, revie
 [Release preparation for 1.1.0](sessions/PS-031.md) records the guide, store screenshots, and verified local artifacts.
 
 [Promo asset verification for 1.1.0](sessions/PS-032.md) records the Chrome Web Store screenshot formats and YouTube Short export checks.
+
+[Native attachment guard verification](sessions/PS-033.md) records the browser and agent image tests and the remaining compatibility checks.
+
+[Automatic image reattachment verification](sessions/PS-034.md) records the PNG pixel checks and attachment blocking cases.
+
+[PromptVeil 1.2.0 release preparation](sessions/PS-035.md) records the example captures and local release checks.

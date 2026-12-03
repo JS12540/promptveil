@@ -45,19 +45,19 @@ export function prepareImages(body: unknown) {
   return { jobs, replacements };
 }
 
-export function protectInlineImage(bytes: Uint8Array, format: ImageFormat, signal: AbortSignal): Promise<Uint8Array> {
+export function protectInlineImage(bytes: Uint8Array, format: ImageFormat, signal: AbortSignal, blockFindings = false): Promise<Uint8Array> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./image-worker.ts', import.meta.url), { workerData: { bytes, format } });
+    const worker = new Worker(new URL('./image-worker.ts', import.meta.url), { workerData: { bytes, format, blockFindings } });
     let settled = false;
-    function finish(result?: Uint8Array) {
+    function finish(result?: Uint8Array | 'identity_document_blocked' | 'sensitive_image_blocked') {
       if (settled) return;
       settled = true;
       signal.removeEventListener('abort', fail);
       worker.removeListener('message', finish);
       void worker.terminate().catch(() => {});
       if (result instanceof Uint8Array && result.length && result.length <= maxInlineImageBytes) resolve(result);
-      else reject(new Error('image_not_forwarded'));
+      else reject(new Error(typeof result === 'string' ? result : 'image_not_forwarded'));
     }
     function fail() { finish(); }
     worker.once('message', finish);

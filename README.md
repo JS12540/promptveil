@@ -2,7 +2,7 @@
 
 **The next step in AI safety.**
 
-PromptVeil makes privacy part of everyday AI use. Before you share a prompt, scan it on your device to mask supported personal details and redact or block detected credentials. Start with the offline web app on a phone or computer, use the Chromium extension in a supported chat, or bring the same protection to your terminal and supported coding agents.
+PromptVeil helps protect prompts and screenshots before you share them with AI. It scans on your device, masks supported personal details, and redacts or blocks detected credentials. Use the Chromium extension in a supported chat, open the offline web app on your phone or computer, or set up protection for your terminal and supported coding agents.
 
 [![Verify on main](https://github.com/JS12540/promptveil/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/JS12540/promptveil/actions/workflows/ci.yml)
 [![Code scanning on main](https://github.com/JS12540/promptveil/actions/workflows/codeql.yml/badge.svg?branch=main&event=push)](https://github.com/JS12540/promptveil/actions/workflows/codeql.yml)
@@ -12,7 +12,7 @@ PromptVeil makes privacy part of everyday AI use. Before you share a prompt, sca
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.1.0 prepared for release. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.2.0 prepared for release. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Use the tarball from a tagged release or generate it with `npm run build`. Python 3 is used during release packaging. The installed CLI runs on Node.js.
 
 ```bash
-npm install -g ./dist/cli/promptveil-1.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.2.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -198,6 +198,14 @@ printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damage
 Use `promptveil protect --redact` for source code, logs, or mixed text. It recognizes common credential assignments and environment writes across languages without requiring a language setting. Use `promptveil protect --config < settings.yaml` to mask unknown configuration values as well. That mode handles JSON scalar values and common YAML, TOML, INI, properties, and shell assignment forms. The narrower `--dotenv` mode remains available. These commands write a masked copy to stdout. The Codex relay automatically redacts supported model-bound tool results, including structured environment maps. [Protection boundaries](docs/threat-model.md)
 
 ## Protect an image
+
+On supported chat pages, PromptVeil holds native file-picker selections, pasted images, and dropped files for on-device scanning. When it can locate supported sensitive text, it masks those pixels and attaches the protected PNG automatically. Possible identity or financial documents and uncertain or unsupported scans are blocked. See the [image guide](docs/image-guide.md) for the supported paths and limits.
+
+| Fictional screenshot before scanning | Protected PNG received by the test chat |
+| --- | --- |
+| ![Fictional support ticket before scanning](docs/assets/image-guide/native-attachment-before.png) | ![PromptVeil output with the ID and email masked and the refund visible](docs/assets/image-guide/native-attachment-after.png) |
+
+[Try the fictional ID specimen](docs/assets/image-guide/identity-sample.png) to see the whole attachment blocked. The visual examples were verified with the packaged extension on a simulated chat page.
 
 In the Chrome extension or web composer, select **Attach image** or paste or drop a PNG or JPEG into the composer. Review the suggested masks and drag over any details the scan missed. **Copy protected image** copies a new PNG. **Download protected PNG** gives you a file to attach manually.
 

@@ -22,7 +22,7 @@ for (const entry of hashes) {
 }
 
 const manifest = JSON.parse(await readFile('dist/extension/manifest.json', 'utf8'));
-assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'sidePanel']);
+assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'offscreen', 'scripting', 'sidePanel']);
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.version, version);
 assert.ok(chatOrigins.every(origin => /^https:\/\/[a-z0-9.-]+$/.test(origin)));
@@ -38,7 +38,8 @@ assert.equal(paste?.run_at, 'document_start');
 assert.equal(paste?.world, 'ISOLATED');
 assert.equal(manifest.web_accessible_resources, undefined);
 for (const file of [manifest.action.default_popup, manifest.side_panel.default_path, manifest.background.service_worker,
-  'diagnostics.html', 'assets/diagnostics.css', 'apps/extension/diagnostics-page.js', ...manifest.content_scripts.flatMap(script => script.js)]) {
+  'attachment-scan.html', 'apps/extension/attachment-scan.js', 'diagnostics.html', 'assets/diagnostics.css',
+  'apps/extension/diagnostics-page.js', ...manifest.content_scripts.flatMap(script => script.js)]) {
   assert.ok((await stat(`dist/extension/${file}`)).isFile());
 }
 

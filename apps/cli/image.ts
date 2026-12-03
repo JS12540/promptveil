@@ -18,6 +18,11 @@ export async function protectImage(args: string[]) {
     chunks.push(chunk);
   }
   const result = await redactImageBytes(Buffer.concat(chunks));
+  if (result.documentKind) {
+    process.stderr.write(`PromptVeil: possible ${result.documentKind} document. No file was written.\n`);
+    process.exitCode = 2;
+    return;
+  }
   if (result.uncertain || !result.maskCount) {
     process.stderr.write('PromptVeil: image needs visual review in the private composer. No file was written.\n');
     process.exitCode = 2;
@@ -50,11 +55,11 @@ export async function redactImageBytes(input: Buffer, expectedFormat?: 'png' | '
     engine.loadModel(gunzipSync(modelBytes));
     const data = new Uint8ClampedArray(image.data);
     engine.loadImage({ data, width: image.width, height: image.height, colorSpace: 'srgb' });
-    const { boxes, uncertain } = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, image.width, image.height);
+    const { boxes, uncertain, documentKind } = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, image.width, image.height);
     applyImageMasks(image.data, image.width, boxes);
     const output = new PNG({ width: image.width, height: image.height });
     output.data = image.data;
-    return { png: PNG.sync.write(output), uncertain, maskCount: boxes.length };
+    return { png: PNG.sync.write(output), uncertain, documentKind, maskCount: boxes.length };
   } finally {
     engine.destroy();
   }

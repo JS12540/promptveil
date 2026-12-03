@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.0 (prepared for release)
+## 1.2.0
+
+- Scan native file-picker selections, image pastes, and drops locally on supported chat pages. Mask detected sensitive text and attach a freshly encoded PNG.
+- Block suspected identity and financial documents, unreadable or unsupported images, and mixed selections containing blocked files.
+- Block suspected identity and financial documents in the configured Responses relay. Check image paths exposed to the Cursor prompt hook.
+- Add verified before-and-after examples, an identity-document specimen, and a publisher checklist for the new offscreen OCR permission.
+
+## 1.1.0
 
 - Protect PNG and JPEG screenshots on-device in the extension, web app, and CLI.
 - Review and add opaque masks, then copy, download, or share the protected PNG.

@@ -73,5 +73,15 @@ mark { background: #20564c; color: #c0ffe9; padding: .12rem .32rem; border-radiu
   nav { gap: .5rem 1rem; }
 }
 
-.image-guide-preview { margin: 0; }
-.image-guide-preview img { display: block; width: 100%; height: auto; border: 1px solid #30504a; border-radius: .9rem; }
+.image-protection { border-top: 1px solid #28413f; padding-block: clamp(2rem, 5vw, 4.5rem); }
+.image-protection .section-copy { max-width: 62ch; }
+.image-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.image-protection figure { margin: 0; }
+.image-protection figcaption { margin-bottom: .5rem; font-weight: 650; color: #c0ddd7; }
+.image-protection img { display: block; width: 100%; height: auto; border: 1px solid #30504a; border-radius: .75rem; }
+.identity-example { display: grid; grid-template-columns: minmax(12rem, 19rem) minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-top: 1.5rem; padding: 1rem; border: 1px solid #304a48; border-radius: .9rem; background: #102224; }
+.identity-example h3 { margin: 0; }
+.identity-example p { margin: .5rem 0 0; color: #b7cfcb; }
+@media (max-width: 44rem) {
+  .image-comparison, .identity-example { grid-template-columns: 1fr; }
+}

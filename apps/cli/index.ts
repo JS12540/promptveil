@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { maxInput, protect, redact } from '../../packages/core/index.ts';
 import { gatewayPort, readBody, startGateway } from '../gateway/index.ts';
 import { renderRelayProfile } from '../../adapters/codex/index.ts';
-import { configure, guard } from './agents.ts';
+import { configure, guard, guardCursorImages } from './agents.ts';
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -17,7 +17,10 @@ async function main() {
     return protectImage(args);
   }
   if (command === 'hook') {
-    try { console.log(JSON.stringify(guard(args[0], await readBody(process.stdin)))); }
+    try {
+      const body = await readBody(process.stdin);
+      console.log(JSON.stringify(args[0] === 'cursor' ? await guardCursorImages(body) : guard(args[0], body)));
+    }
     catch { console.log(JSON.stringify(guard(args[0], ''))); }
     return;
   }

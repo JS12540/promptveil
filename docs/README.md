@@ -12,7 +12,7 @@
 - [Coding-agent setup](agents.md) covers native hooks and the optional Codex relay.
 - [Troubleshooting](troubleshooting.md) collects fixes for common setup and usage problems.
 
-- [Protect an image](image-guide.md) includes a fictional sample, a pictured walkthrough, and sharing steps.
+- [Protect an image](image-guide.md) walks through automatic attachment masking, the fictional ID block, and manual review.
 
 ## Project reference
 

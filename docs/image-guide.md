@@ -2,6 +2,26 @@
 
 Use PromptVeil to mask sensitive text in a screenshot before sharing it with an AI chat, a coding agent, or another app. All scanning happens on your device.
 
+## Attach directly in a chat
+
+With PromptVeil enabled and site access allowed, use the chat's normal file picker, paste an image, or drop it onto the chat page. PromptVeil holds the original while it scans locally. When the scan can locate supported sensitive text, PromptVeil masks those pixels and automatically attaches a protected PNG. An image that passes the scan with no findings also continues as a newly encoded PNG.
+
+Possible identity documents, bank statements, and uncertain or unsupported files stay blocked with an on-page notice. If any file in a selection is blocked, that whole selection stays out of the chat. For a blocked screenshot you still need to share, use the private composer to review and mask it manually. Review both sides, portraits, and machine-readable codes on government documents.
+
+## See automatic masking and blocking
+
+1. [Download the fictional support ticket](assets/image-guide/native-attachment-before.png) and attach it in the chat using the file picker, paste, or drag-and-drop.
+2. The protected PNG attaches automatically. The fictional customer ID and email are covered with opaque masks, and the $48 refund remains visible.
+3. [Download the fictional ID specimen](assets/image-guide/identity-sample.png) and try the same action. PromptVeil shows a possible identity document notice and keeps the file out of the chat.
+
+The before and after images were captured using the packaged extension on a simulated chat page.
+
+![Original fictional support ticket with sample customer ID and email](assets/image-guide/native-attachment-before.png)
+
+![Actual replacement PNG with opaque redactions and the $48 refund intact](assets/image-guide/native-attachment-after.png)
+
+![Fictional Aadhaar-style specimen blocked by the attachment guard](assets/image-guide/identity-sample.png)
+
 ## Try it with a sample
 
 1. [Download the fictional support screenshot](assets/image-guide/sample-support-screenshot.png).
@@ -21,6 +41,8 @@ Attach the protected PNG the same way you attach an ordinary image. Any chat or 
 
 If Codex is routed through the [PromptVeil relay](install.md#codex-relay), attach the source image normally. The relay automatically inspects supported embedded PNG/JPEG data before it reaches the model. Other clients can use this route if they support a configurable OpenAI Responses API endpoint and send supported inline image data. Direct agent connections, native text hooks, remote image URLs, and opaque file IDs do not provide equivalent automatic image coverage.
 
+The installed Cursor prompt hook also blocks suspect images when Cursor includes the local attachment path in its hook payload. See the [agent coverage details](agents.md).
+
 ## Use from a terminal
 
 After installing the CLI, run:
@@ -37,4 +59,4 @@ Open the web composer in Chrome. Select **Install PromptVeil** if it appears. Ot
 
 ## Scan limits
 
-Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. OCR is designed for printed English. Small, blurred, rotated, handwritten, and non-English text can be missed. Faces and QR codes need manual masks. If there are no suggested masks or the scan fails, add a mask before exporting.
+Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. The native chat guard can hold up to two files per action. The relay and Cursor hook use a 4 MiB image limit. OCR is designed for printed English. It can flag common document titles such as Aadhaar, PAN cards, licences and national IDs, plus passport machine-readable lines. Small, blurred, rotated, handwritten, and non-English text can be missed. Faces and QR codes need manual masks. If there are no suggested masks or the scan fails, add a mask before exporting.

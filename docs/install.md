@@ -53,7 +53,7 @@ If the offline message is missing, open the app once online and allow the offlin
 Install the release tarball or its local equivalent.
 
 ```sh
-npm install -g ./dist/cli/promptveil-1.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.2.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 promptveil scan --file ./sample.txt --json

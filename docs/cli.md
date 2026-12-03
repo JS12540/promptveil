@@ -29,7 +29,7 @@ The protected text keeps the support request and refund and replaces the fiction
 Build with Node.js and Python 3 using `npm run build`, then use the generated tarball. If you downloaded a release tarball, substitute its path.
 
 ```sh
-npm install -g ./dist/cli/promptveil-1.1.0.tgz
+npm install -g ./dist/cli/promptveil-1.2.0.tgz
 promptveil --help
 ```
 

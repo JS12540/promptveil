@@ -79,7 +79,7 @@ export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json
     if (value && typeof value === 'object') {
       const image = images?.get(value);
       if (image) return image;
-      if (value.type === 'input_image') throw new Error('unsupported_image');
+      if (value.type === 'input_image' || value.type === 'input_file') throw new Error('unsupported_attachment');
       if ((!toolData && typeof value.type === 'string' && !supportedTypes.has(value.type)) || Object.hasOwn(value, 'encrypted_content')) throw new Error('unsupported_request');
       const environmentMap = toolOutput && /^(?:env|environ|environment|env[_-]?vars|environment[_-]?variables)$/i.test(field);
       return Object.fromEntries(Object.entries(value).map(([key, child]) => {
@@ -155,8 +155,9 @@ export function createGateway({ token, apiKey, forward = fetch }: { token: strin
           imageBusy = false;
         }
       }
-    } catch {
-      return fail(422, 'request_not_forwarded');
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      return fail(422, ['identity_document_blocked', 'sensitive_image_blocked'].includes(code) ? code : 'request_not_forwarded');
     }
     if (abort.signal.aborted) return;
     try {

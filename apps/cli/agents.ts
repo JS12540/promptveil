@@ -1,12 +1,15 @@
-import { readFile, lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
+import { readFile, lstat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { claudeCode } from '../../adapters/claude-code/index.ts';
 import { codex } from '../../adapters/codex/index.ts';
 import { cursor } from '../../adapters/cursor/index.ts';
 import { gemini } from '../../adapters/gemini/index.ts';
 import { protect } from '../../packages/core/index.ts';
+import { imageFormat } from '../../packages/core/image.ts';
+import { maxInlineImageBytes, protectInlineImage } from '../gateway/images.ts';
 
 const adapters = { 'claude-code': claudeCode, codex, cursor, gemini };
 
@@ -36,6 +39,53 @@ export function guard(agentName: string, body: string) {
   return adapter.block('PromptVeil flagged this prompt. Protect the input locally and resubmit.');
 }
 
+export async function guardCursorImages(body: string) {
+  const result = guard('cursor', body);
+  if (!('continue' in result) || !result.continue) return result;
+  try {
+    const { attachments } = JSON.parse(body);
+    if (attachments === undefined) return cursor.allow;
+    if (!Array.isArray(attachments)) throw new Error();
+    const images = [];
+    for (const attachment of attachments) {
+      const path = attachment?.file_path;
+      if (typeof path !== 'string' || !/\.(?:png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|svg|ico)$/i.test(path)) continue;
+      if (!isAbsolute(path) || /^[\\/]{2}/.test(path) || images.length >= 2) throw new Error();
+      images.push(path);
+    }
+    const signal = AbortSignal.timeout(18_000);
+    for (const path of images) {
+      const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
+      try {
+        const stat = await file.stat();
+        if (!stat.isFile() || stat.size < 1 || stat.size > maxInlineImageBytes) throw new Error();
+        const bytes = Buffer.alloc(stat.size + 1);
+        let offset = 0;
+        while (offset < bytes.length) {
+          const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
+          if (!bytesRead) break;
+          offset += bytesRead;
+        }
+        if (offset !== stat.size) throw new Error();
+        const input = bytes.subarray(0, offset);
+        const format = imageFormat(input);
+        if (!format) throw new Error();
+        await protectInlineImage(input, format, signal, true);
+        const checked = await file.stat();
+        if (checked.mtimeMs !== stat.mtimeMs || checked.size !== stat.size) throw new Error();
+      } finally {
+        await file.close();
+      }
+    }
+    return cursor.allow;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'identity_document_blocked') return cursor.block('PromptVeil blocked a possible identity document.');
+    if (code === 'sensitive_image_blocked') return cursor.block('PromptVeil blocked an image containing sensitive information.');
+    return cursor.block('PromptVeil could not verify an image attachment.');
+  }
+}
+
 export async function configure(agentName: string, action: 'install' | 'uninstall' | 'doctor', apply: boolean) {
   if (process.platform === 'win32') throw new Error('Native installer requires a POSIX shell. The CLI and gateway support Windows.');
   const name = agent(agentName);
@@ -50,7 +100,7 @@ export async function configure(agentName: string, action: 'install' | 'uninstal
   const command = [process.execPath, '--experimental-strip-types', cli, 'hook', name, '--promptveil-managed'].map(quote).join(' ');
   const marker = ` ${quote('--promptveil-managed')}`;
   const owns = (hook: { command?: string }) => typeof hook.command === 'string' && hook.command.endsWith(marker);
-  const handler = { type: 'command', command, timeout: name === 'gemini' ? 5000 : 5 };
+  const handler = { type: 'command', command, timeout: name === 'gemini' ? 5000 : isCursor ? 22 : 5 };
   let original: string | undefined;
   try {
     if (!(await lstat(path)).isFile()) throw new Error();
@@ -74,7 +124,8 @@ export async function configure(agentName: string, action: 'install' | 'uninstal
     }
     return owned.some(hook => hook.command === command) ? 'Prompt guard configured. Verify agent trust and run the documented smoke test.' : 'Prompt guard missing or executable path changed.';
   }
-  if ((action === 'uninstall' && owned.length === 0) || (action === 'install' && owned.length === 1 && owned[0].command === command)) return 'No change required.';
+  if ((action === 'uninstall' && owned.length === 0) || (action === 'install' && owned.length === 1 &&
+    owned[0].command === command && (!isCursor || (owned[0].timeout === handler.timeout && owned[0].failClosed === true)))) return 'No change required.';
   if (!apply) return `Preview: ${action === 'install' ? 'add or update' : 'remove'} the PromptVeil ${eventName} hook. Existing hooks are preserved. Use --apply to write.`;
   const next = isCursor ? entries.filter(entry => !owns(entry)) : entries.flatMap(group => {
     const hooks = group.hooks.filter((hook: { command?: string }) => !owns(hook));

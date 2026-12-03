@@ -146,6 +146,11 @@ enabled = false
   const blankTurn = await run([...options, '--image', ignored, '-'], 'Describe the synthetic screenshot.');
   assert.notEqual(blankTurn.code, 0, 'Image with no readable text must not be forwarded');
   assert.equal(requests.length, 0);
+  const identityPath = fileURLToPath(new URL('../fixtures/identity-document.png', import.meta.url));
+  const identity = await run([...options, '--image', identityPath, '-'], 'Describe the synthetic document.');
+  assert.notEqual(identity.code, 0, 'A possible ID must be denied before reaching the provider');
+  assert.match(identity.stderr + identity.stdout, /identity_document_blocked/);
+  assert.equal(requests.length, 0);
   const headers = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
   const sendToolImage = image => fetch('http://127.0.0.1:' + port + '/v1/responses', {
     method: 'POST', headers,
@@ -165,6 +170,15 @@ enabled = false
   const opaque = await sendToolImage({ type: 'input_image', file_id: 'file_fixture' });
   assert.equal(opaque.status, 422);
   await opaque.text();
+  assert.equal(requests.length, 0);
+  const fileReference = await sendToolImage({ type: 'input_file', file_id: 'file_fixture' });
+  assert.equal(fileReference.status, 422);
+  await fileReference.text();
+  assert.equal(requests.length, 0);
+  const identityOutput = await sendToolImage({ type: 'input_image',
+    image_url: 'data:image/png;base64,' + (await readFile(identityPath)).toString('base64') });
+  assert.equal(identityOutput.status, 422);
+  assert.equal((await identityOutput.json()).error.code, 'identity_document_blocked');
   assert.equal(requests.length, 0);
   console.log(`Codex CLI ${expectedVersion} mock relay verified (text and image masking, SSE, denial before forwarding).`);
 } finally {

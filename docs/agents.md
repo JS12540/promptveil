@@ -25,7 +25,9 @@ Send an ordinary synthetic prompt first, then use the fictional [customer-suppor
 
 ## Optional Codex relay
 
-The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. Native prompt hooks still check prompt text. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
+The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. A possible identity document blocks the whole request, including when the photo came from a tool result. Native prompt hooks still check prompt text. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
+
+The Cursor `beforeSubmitPrompt` integration scans local image paths provided in the `attachments` field and stops the prompt if it finds supported PII or cannot verify an image. For an existing managed hook, run `promptveil install cursor --apply` again to update its scan timeout. Image paths omitted by Cursor and later tool reads are outside this hook's coverage. [Cursor hook reference](https://cursor.com/docs/hooks#beforesubmitprompt)
 
 ## Other coding agents
 

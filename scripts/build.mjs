@@ -35,7 +35,7 @@ async function compile(destination, files) {
     const source = await readFile(file, 'utf8');
     let stripped = stripTypeScriptTypes(source, { mode: 'strip' })
       .replace(/(from |new URL\(|import\()(['"])(\.[^'"\n]+)\.ts\2/g, '$1$2$3.js$2');
-    if (file === 'packages/ui/image.ts' || file === 'apps/cli/image.ts') {
+    if (file === 'packages/ui/ocr.ts' || file === 'apps/cli/image.ts') {
       stripped = stripped.replace("from 'tesseract-wasm'", "from './ocr/lib.js'");
     }
     if (file === 'apps/cli/image.ts') {
@@ -52,7 +52,7 @@ async function compile(destination, files) {
 // Static content scripts run as classic scripts. Bundle this local, acyclic entry
 // with its named imports so the clipboard handler can run synchronously.
 async function buildPasteScript() {
-  const order = ['packages/core/index.ts', 'apps/extension/providers.ts', 'apps/extension/send.ts', 'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/launcher.ts', 'apps/extension/paste.ts'];
+  const order = ['packages/core/index.ts', 'apps/extension/providers.ts', 'apps/extension/send.ts', 'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/launcher.ts', 'apps/extension/attachment.ts', 'apps/extension/paste.ts'];
   const parts = [];
   for (const file of order) {
     const source = stripTypeScriptTypes(await readFile(file, 'utf8'), { mode: 'strip' });
@@ -110,7 +110,7 @@ await put(join(web, 'app/manifest.webmanifest'), JSON.stringify({
   ],
 }, null, 2));
 
-const modules = ['packages/core/index.ts', 'packages/core/image.ts', 'packages/ui/composer.ts', 'packages/ui/image.ts', 'packages/ui/worker.ts'];
+const modules = ['packages/core/index.ts', 'packages/core/image.ts', 'packages/ui/composer.ts', 'packages/ui/image.ts', 'packages/ui/ocr.ts', 'packages/ui/worker.ts'];
 // Keep the worker and its module imports inside the PWA service worker scope.
 await compile(join(web, 'app'), [...modules, 'apps/web/app/index.ts']);
 await copyOcr(join(web, 'app/packages/ui/ocr'), true);
@@ -153,6 +153,8 @@ async function buildRelease() {
   await put(join(extension, 'panel.html'), html('PromptVeil · Private chat composer',
     '<link rel="stylesheet" href="./assets/style.css">',
     panel + '<script type="module" src="./apps/extension/index.js"></script>'));
+  await put(join(extension, 'attachment-scan.html'), html('PromptVeil attachment scanner', '',
+    '<script type="module" src="./apps/extension/attachment-scan.js"></script>'));
   await put(join(extension, 'assets/popup.css'), 'body { width: 420px; max-width: 100vw; } .popup-footer { padding: 0 1.25rem 1.25rem; }');
   await cp('apps/extension/diagnostics.html', join(extension, 'diagnostics.html'));
   await cp('apps/extension/diagnostics.css', join(extension, 'assets/diagnostics.css'));
@@ -162,7 +164,8 @@ async function buildRelease() {
   for (const script of manifest.content_scripts) script.matches = manifest.host_permissions;
   await put(join(extension, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   await compile(extension, [...modules, 'apps/extension/index.ts', 'apps/extension/insert.ts',
-    'apps/extension/providers.ts', 'apps/extension/background.ts', 'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/diagnostics-page.ts']);
+    'apps/extension/providers.ts', 'apps/extension/background.ts', 'apps/extension/attachment-scan.ts',
+    'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/diagnostics-page.ts']);
   await copyOcr(join(extension, 'packages/ui/ocr'), true);
   await buildPasteScript();
   execFileSync(python, ['scripts/artifacts.py', 'icons', join(extension, 'assets'), '16', '32', '48', '128'], { stdio: 'inherit' });

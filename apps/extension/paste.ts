@@ -1,4 +1,5 @@
 import { protect } from '../../packages/core/index.ts';
+import { mountAttachmentGuard } from './attachment.ts';
 import { chatPasteEditorSelectors } from './providers.ts';
 import { createGuardDiagnostics, guardDiagnosticsMessage } from './guard-diagnostics.ts';
 import { mountLauncher } from './launcher.ts';
@@ -10,6 +11,7 @@ declare const chrome: {
   runtime: {
     id: string;
     sendMessage(message: string): Promise<boolean>;
+    sendMessage(message: { type: 'promptveil:scan-attachment'; data: string }): Promise<unknown>;
     getURL(path: string): string;
     onConnect: { addListener(listener: (port: ChatScanPort) => void): void };
     onMessage: {
@@ -136,6 +138,7 @@ if (typeof window !== 'undefined') {
   };
 
   const selectors = () => chatPasteEditorSelectors(location.href);
+  const attachmentPending = mountAttachmentGuard(data => chrome.runtime.sendMessage({ type: 'promptveil:scan-attachment', data }), notify);
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message !== guardDiagnosticsMessage || sender.id !== chrome.runtime.id) return;
     const rules = selectors();
@@ -145,7 +148,7 @@ if (typeof window !== 'undefined') {
       const tag = field instanceof HTMLTextAreaElement ? 'textarea' : 'rich-text';
       return tag + (chatEditor(field, rules) ? ' (matched)' : ' (unmatched)');
     });
-    respond(diagnostics.report(visible.some(field => field.endsWith(' (matched)')), document.querySelectorAll(sendButton).length, sendPause.active || !!pendingPaste || writing, visible));
+    respond(diagnostics.report(visible.some(field => field.endsWith(' (matched)')), document.querySelectorAll(sendButton).length, sendPause.active || !!pendingPaste || writing || attachmentPending(), visible));
   });
   const pasteInput = (event: InputEvent) => event.inputType === 'insertFromPaste' || event.inputType === 'insertFromPasteAsQuotation';
   const draftText = (editor: HTMLElement) => editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText;
@@ -273,7 +276,7 @@ if (typeof window !== 'undefined') {
       return;
     }
     window.clearTimeout(typingTimer);
-    guardChatSend(event, () => draftText(editor), text => replaceDraft(editor, text), notify, sendPause.active || writing || !!pendingPaste);
+    guardChatSend(event, () => draftText(editor), text => replaceDraft(editor, text), notify, sendPause.active || writing || !!pendingPaste || attachmentPending());
     blockedEnter = event.defaultPrevented;
     diagnostics.record('enter', true, event.defaultPrevented);
   }, { capture: true });
@@ -313,7 +316,7 @@ if (typeof window !== 'undefined') {
     guardChatSend(event, () => {
       if (!editor) throw new Error('Chat editor could not be identified.');
       return draftText(editor);
-    }, text => !!editor && replaceDraft(editor, text), notify, sendPause.active || writing || !!pendingPaste);
+    }, text => !!editor && replaceDraft(editor, text), notify, sendPause.active || writing || !!pendingPaste || attachmentPending());
     diagnostics.record('send', !!editor, event.defaultPrevented);
   }
   window.addEventListener('pointerdown', event => {

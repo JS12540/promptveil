@@ -27,3 +27,4 @@ See [PS-035](../sessions/PS-035.md) for the 1.2.0 release artifacts and remainin
 See [PS-040](../sessions/PS-040.md) for the package title change and Chrome Web Store upload instructions.
 
 See [PS-041](../sessions/PS-041.md) for public repository/marketplace installation routes across supported agents and the terminal CLI. External-host installation and v1.3.2 release publication remain pending.
+- [Prepare 1.3.3 and verify release archives](../sessions/PS-044.md)

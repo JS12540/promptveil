@@ -10,7 +10,7 @@ let faceDetector: Promise<FaceDetector> | undefined;
 
 async function getFaceDetector() {
   faceDetector ??= (async () => {
-    const root = new URL('./ocr/vision/wasm/', import.meta.url).href;
+    const root = new URL('./ocr/vision/wasm', import.meta.url).href;
     const files = await FilesetResolver.forVisionTasks(root);
     return FaceDetector.createFromOptions(files, {
       baseOptions: { modelAssetPath: new URL('./ocr/vision/blaze_face_short_range.tflite', import.meta.url).href },

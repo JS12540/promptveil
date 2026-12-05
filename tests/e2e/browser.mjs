@@ -563,7 +563,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     context.on('request', request => requests.push(request.url()));
     await page.goto(origin + prefix);
-    await page.getByRole('heading', { name: 'The next step in AI safety.' }).waitFor();
+    await page.getByRole('heading', { name: 'Protect sensitive data before you share it with AI.' }).waitFor();
     const [original, protectedDraft] = await page.locator('.example dd').allTextContents();
     assert.equal(original, supportPrompt);
     assert.equal(protectedDraft, supportPrompt.replace(marker, '[Customer ID]').replace(sampleEmail, '[Email]'));

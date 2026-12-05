@@ -471,16 +471,14 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     await picker.setInputFiles(statement);
     await blocked.waitFor({ timeout: 45_000 });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    const blankPath = join(temp, 'no-readable-text.png');
-    await writeFile(blankPath, await imageFixture(page, 'image/png', false, true));
-    await picker.setInputFiles(blankPath);
+    await picker.setInputFiles(documentPath);
     await page.getByText('PromptVeil could not verify this image.').waitFor({ timeout: 45_000 });
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Attach original anyway' }).click();
     await page.waitForFunction(() => window.attachments.length === 2);
-    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(x => x.name)), ['no-readable-text.png', 'no-readable-text.png']);
+    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(x => x.name)), ['identity-document.png', 'identity-document.png']);
     // Approval applies only to the previous upload, even for identical bytes.
-    await picker.setInputFiles(blankPath);
+    await picker.setInputFiles(documentPath)
     await page.getByText('PromptVeil could not verify this image.').waitFor({ timeout: 45_000 });
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -724,3 +722,4 @@ try {
   server.close();
   await rm(temp, { recursive: true, force: true });
 }
+

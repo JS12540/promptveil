@@ -37,4 +37,4 @@ This is improved text OCR, not universal identity-document recognition. It does 
 - Session record: [PS-042](../sessions/PS-042.md)
 - Source: [Tesseract tessdata_fast model documentation](https://github.com/tesseract-ocr/tessdata_fast/blob/main/README.md)
 
-No commit or hosted CI run exists for this local worktree yet.
+The feature was pushed to `main` in [bcec4ef](https://github.com/JS12540/promptveil/commit/bcec4ef71fadda6d54ffd41004a0a2f56fd08a3e). Hosted CI was not checked in this session.

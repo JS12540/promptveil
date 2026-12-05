@@ -7,9 +7,15 @@ const mediaTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
   '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',
 };
+
+export function webContentType(file) {
+  return mediaTypes[extname(file)] ?? 'application/octet-stream';
+}
 
 export async function serveWeb(request, response) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -39,7 +45,7 @@ export async function serveWeb(request, response) {
     }
     const body = await readFile(file);
     response.writeHead(200, {
-      'Content-Type': mediaTypes[extname(file)] ?? 'application/octet-stream',
+      'Content-Type': webContentType(file),
       'Content-Length': body.length,
       'Cache-Control': 'no-cache',
     }).end(request.method === 'HEAD' ? undefined : body);

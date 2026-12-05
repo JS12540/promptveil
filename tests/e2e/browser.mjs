@@ -5,7 +5,8 @@ import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
+import { webContentType } from '../../scripts/serve-web.mjs';
 import { PNG } from 'pngjs';
 import { insertIntoFocusedEditor } from '../../apps/extension/insert.ts';
 
@@ -14,10 +15,6 @@ const modulePath = process.env.BROWSER_MODULE || 'playwright';
 const { chromium } = await import(modulePath);
 const temp = await mkdtemp(join(tmpdir(), 'promptveil-browser-'));
 const web = resolve('dist/web');
-const contents = {
-  '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript',
-  '.png': 'image/png', '.webmanifest': 'application/manifest+json',
-};
 const prefix = '/promptveil/';
 const marker = '48372651';
 const sampleEmail = 'maya.patel@example.com';
@@ -36,7 +33,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if ((await stat(path)).isDirectory()) path = join(path, 'index.html');
-    response.writeHead(200, { 'content-type': contents[extname(path)] || 'application/octet-stream' });
+    response.writeHead(200, { 'content-type': webContentType(path) });
     response.end(await readFile(path));
   } catch {
     response.writeHead(404).end();

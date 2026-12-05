@@ -370,10 +370,11 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     await page.goto(origin + '/attachment-fixture');
     await page.getByRole('button', { name: 'Write with PromptVeil' }).waitFor();
     const picker = page.getByLabel('Upload');
-    const blocked = page.getByText('PromptVeil blocked a possible identity document.');
+    const blocked = page.getByText('Sensitive details may still be visible.');
     const checking = page.getByText('PromptVeil is checking your attachment locally…');
     await picker.setInputFiles(documentPath);
-    await blocked.waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     assert.equal(await picker.evaluate(input => input.files.length), 0);
 
@@ -384,7 +385,8 @@ async function verifyNativeAttachments(context, extensionOrigin) {
       await (await chooser).setFiles(path);
     };
     await chooseDetached(documentPath);
-    await blocked.waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
 
     const editor = page.getByRole('textbox');
@@ -397,7 +399,8 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     };
     await pasteImage(documentPath);
     await checking.waitFor();
-    await blocked.waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
 
     const client = await context.newCDPSession(page);
@@ -407,11 +410,12 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     };
     await dropImage(documentPath);
     await checking.waitFor();
-    await blocked.waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
 
     const sensitivePath = resolve('tests/fixtures/agent-image.png');
-    const masked = page.getByText('PromptVeil masked sensitive or hard-to-read text and attached the protected image.');
+    const masked = page.getByText('PromptVeil masked detected text, faces, or QR codes and attached the protected image.');
     for (const attach of [path => picker.setInputFiles(path), chooseDetached, pasteImage, dropImage]) {
       await attach(sensitivePath);
       await masked.waitFor({ timeout: 25_000 });
@@ -461,19 +465,26 @@ async function verifyNativeAttachments(context, extensionOrigin) {
       ['australia-proof', 'ImmiCard'], ['nz-licence', 'New Zealand Driver Licence'],
     ]) {
       await picker.setInputFiles(await fixtureFile(name, [title, 'SYNTHETIC TEST DOCUMENT']));
-      await blocked.waitFor({ timeout: 25_000 });
+      await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       assert.deepEqual(await page.evaluate(() => window.attachments), []);
     }
     const statement = await fixtureFile('statement', ['Details of Statement', 'Savings Account']);
     await picker.setInputFiles(statement);
-    await page.getByText('PromptVeil blocked a possible financial document.').waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     const blankPath = join(temp, 'no-readable-text.png');
     await writeFile(blankPath, await imageFixture(page, 'image/png', false, true));
     await picker.setInputFiles(blankPath);
-    await page.getByText('PromptVeil could not read the image reliably.').waitFor({ timeout: 25_000 });
+    await page.getByText('PromptVeil could not verify this image.').waitFor({ timeout: 45_000 });
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Attach original anyway' }).click();
+    await page.waitForFunction(() => window.attachments.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(x => x.name)), ['no-readable-text.png', 'no-readable-text.png']);
     const cleanPath = await fixtureFile('clean-forecast', ['Weekend forecast: Sunny skies.', 'Carry an umbrella on Monday.']);
     await picker.setInputFiles([sensitivePath, documentPath]);
-    await blocked.waitFor({ timeout: 25_000 });
+    await blocked.waitFor({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     const checked = page.getByText('PromptVeil checked the attachment locally.');
     // Fixed pixels keep the small-text OCR input independent of host fonts.

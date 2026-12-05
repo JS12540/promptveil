@@ -201,13 +201,13 @@ Use `promptveil protect --redact` for source code, logs, or mixed text. It recog
 
 ## Protect an image
 
-On supported chat pages, PromptVeil holds native file-picker selections, pasted images, and dropped files for on-device scanning. When it can locate supported sensitive text, it masks those pixels and attaches the protected PNG automatically. Image OCR uses English plus a Devanagari fallback covering Hindi, Marathi, Nepali, and Sanskrit when scans are incomplete or likely Indian identity documents. Possible identity or financial documents and uncertain or unsupported scans are blocked. Face portraits and QR codes still need review and manual masks. See the [image guide](docs/image-guide.md) for the supported paths and limits.
+On supported chat pages, PromptVeil holds native file-picker selections, pasted images, and dropped files for on-device scanning. It masks supported text, detected faces, and QR codes, then attaches a protected PNG. Identity documents are attached only when the scan can mask readable text plus at least one portrait and QR code; uncertain and financial images offer review, explicit original attachment, or cancellation. Unsupported formats stay blocked. OCR uses English plus a Devanagari fallback for Hindi, Marathi, Nepali, and Sanskrit. This does not cover every script or barcode format, so inspect the protected image. See the [image guide](docs/image-guide.md) for details and limits.
 
 | Fictional screenshot before scanning | Protected PNG received by the test chat |
 | --- | --- |
 | ![Fictional support ticket before scanning](docs/assets/image-guide/native-attachment-before.png) | ![PromptVeil output with the ID and email masked and the refund visible](docs/assets/image-guide/native-attachment-after.png) |
 
-[Try the fictional ID specimen](docs/assets/image-guide/identity-sample.png) to see the whole attachment blocked. The visual examples were verified with the packaged extension on a simulated chat page.
+[Try the fictional ID specimen](docs/assets/image-guide/identity-sample.png) to see the identity safety hold when the scan cannot verify all required masks. The extension only automatically attaches an identity image after text, face, and QR masks meet its local checks.
 
 In the Chrome side panel or web composer, select **Attach image** or paste or drop a PNG or JPEG into the composer. Review the suggested masks and drag over any details the scan missed. On a supported chat, confirm your review and select **Attach reviewed PNG to chat**. You can also copy or download the protected PNG.
 
@@ -217,7 +217,7 @@ From a terminal, use the source command after dependency installation or replace
 node apps/cli/index.ts protect-image --file ./fixture.png --out ./protected.png
 ```
 
-Open the output and review it before attaching it to an AI chat or coding agent. The current image scanner uses printed English OCR with a Devanagari fallback covering Hindi, Marathi, Nepali, and Sanskrit for incomplete scans and likely Indian identity documents. Other scripts, faces, and QR codes still need manual review. See the [illustrated image guide](docs/image-guide.md) and try the [fictional sample](docs/assets/image-guide/sample-support-screenshot.png).
+Open the output and review it before attaching it to an AI chat or coding agent. CLI image protection keeps identity documents blocked for manual review. Browser image scans use English and Devanagari OCR plus local face and QR detection; other scripts and barcode types are not covered. See the [illustrated image guide](docs/image-guide.md) and try the [fictional sample](docs/assets/image-guide/sample-support-screenshot.png).
 
 ![PromptVeil extension preview with masks on a fictional screenshot](docs/assets/image-guide/review-masks.png)
 

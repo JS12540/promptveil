@@ -6,6 +6,23 @@ export const maxImagePixels = 12_000_000;
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type OcrWord = { rect: Box; flags: number; confidence: number; text: string };
 
+export function expandImageMask(box: Box, width: number, height: number, horizontal: number, vertical: number): Box {
+  const padX = Math.ceil((box.right - box.left) * horizontal);
+  const padY = Math.ceil((box.bottom - box.top) * vertical);
+  return {
+    left: Math.max(0, Math.floor(box.left - padX)),
+    top: Math.max(0, Math.floor(box.top - padY)),
+    right: Math.min(width, Math.ceil(box.right + padX)),
+    bottom: Math.min(height, Math.ceil(box.bottom + padY)),
+  };
+}
+
+export function canAutoAttachIdentityImage(scan: {
+  documentKind?: string; uncertain: boolean; textMasks: number; faces: number; codes: number;
+}) {
+  return scan.documentKind === 'identity' && !scan.uncertain && scan.textMasks >= 8 && scan.faces > 0 && scan.codes > 0;
+}
+
 const aadhaarTitle = /\b(?:aadha{1,2}r|uidai|unique identification authority of india)\b|\u0906\u0927\u093E\u0930/iu;
 const indianIssuer = /\b(?:income tax department|(?:govt\.?|government) of india)\b|\u092D\u093E\u0930\u0924\s+\u0938\u0930\u0915\u093E\u0930/i;
 const aadhaarNumber = /\b(?:[2-9]\d{3}|[xX*]{4})(?:[ \t-]?(?:\d{4}|[xX*]{4}))[ \t-]?\d{4}\b/g;
@@ -92,7 +109,8 @@ export function checkEncodedImage(bytes: Uint8Array) {
   throw new Error('Unsupported or malformed image');
 }
 
-export function imageMasks(words: OcrWord[], startOfLine: number, width: number, height: number, maskUncertainWords = false) {
+export function imageMasks(words: OcrWord[], startOfLine: number, width: number, height: number,
+  maskUncertainWords = false, maskIdentityText = false) {
   let text = '';
   const spans = [];
   let reliable = 0;
@@ -133,7 +151,8 @@ export function imageMasks(words: OcrWord[], startOfLine: number, width: number,
   for (const span of spans) {
     while (index < findings.length && findings[index].end <= span.start) index++;
     const finding = findings[index];
-    if (!(coverUncertain && span.uncertain) && (!finding || finding.start >= span.end)) continue;
+    if (!(documentKind === 'identity' && maskIdentityText) &&
+        !(coverUncertain && span.uncertain) && (!finding || finding.start >= span.end)) continue;
     const { left, top, right, bottom } = span.rect;
     const margin = documentKind === 'identity' ? Math.max(4, Math.round((bottom - top) * 0.25)) : 3;
     boxes.push({ left: Math.max(0, left - margin), top: Math.max(0, top - margin),

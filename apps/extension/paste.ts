@@ -138,7 +138,70 @@ if (typeof window !== 'undefined') {
   };
 
   const selectors = () => chatPasteEditorSelectors(location.href);
-  const attachmentPending = mountAttachmentGuard(data => chrome.runtime.sendMessage({ type: 'promptveil:scan-attachment', data }), notify);
+  let held: { id: string; file: File; url: string; reason: string; reviewing: boolean; finish: (file?: File) => void } | undefined;
+  function reviewFile(file: File, reason: string, url: string): Promise<File | undefined> {
+    return new Promise(resolve => {
+      notify(reason);
+      const warning = notice!;
+      notice = undefined;
+      window.clearTimeout(dismiss);
+      warning.style.background = '#713c08';
+      warning.style.pointerEvents = 'auto';
+      const id = crypto.randomUUID();
+      const finish = (chosen?: File) => {
+        if (held?.id !== id) return;
+        held = undefined;
+        clearInterval(expiry);
+        warning.remove();
+        resolve(location.href === url ? chosen : undefined);
+      };
+      const deadline = Date.now() + 5 * 60_000;
+      const expiry = window.setInterval(() => {
+        if (location.href !== url || Date.now() >= deadline) finish();
+      }, 500);
+      held = { id, file, url, reason, reviewing: false, finish };
+      for (const label of ['Review and redact', 'Attach original anyway', 'Cancel']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = event => {
+          if (!event.isTrusted || held?.id !== id || location.href !== url) return;
+          if (label === 'Cancel') finish();
+          else if (label === 'Review and redact') {
+            held.reviewing = true;
+            void chrome.runtime.sendMessage('promptveil:open-composer').catch(() => false).then(opened => {
+              if (!opened && held?.id === id) button.textContent = 'Open PromptVeil from the toolbar';
+            });
+          }
+          else if (window.confirm('Attach this original image? The chat service may receive it immediately.')) finish(file);
+        };
+        warning.append(button);
+      }
+    });
+  }
+  const attachmentPending = mountAttachmentGuard(data => chrome.runtime.sendMessage({ type: 'promptveil:scan-attachment', data }), notify, reviewFile);
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || !isComposer(sender.url)) return;
+    const request = message as { type?: string; id?: string; url?: string; png?: string };
+    if (!held || request?.url !== held.url || held.url !== location.href) {
+      if (request?.type === 'review:get') respond({ expired: true });
+      return;
+    }
+    if (request.type === 'review:get' && held.reviewing && request.id !== held.id) {
+      const entry = held;
+      const reader = new FileReader();
+      reader.onload = () => respond(held === entry && location.href === entry.url ? { id: entry.id, data: reader.result, reason: entry.reason } : null);
+      reader.onerror = () => respond(null);
+      reader.readAsDataURL(entry.file);
+      return true;
+    }
+    if (request.id !== held.id) return;
+    if (request.type === 'review:original') held.finish(held.file);
+    else if (request.type === 'review:cancel') held.finish();
+    else if (request.type === 'review:protected' && typeof request.png === 'string') held.finish(protectedImageFile(request.png, true));
+    else return;
+    respond(true);
+  });
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     const request = message as { type?: unknown; png?: unknown; url?: unknown } | undefined;
     if (request?.type !== 'promptveil:insert-reviewed-image' || sender.id !== chrome.runtime.id || !isComposer(sender.url)) return;

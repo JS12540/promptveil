@@ -38,10 +38,14 @@ async function compile(destination, files) {
     if (file === 'packages/ui/ocr.ts' || file === 'apps/cli/image.ts') {
       stripped = stripped.replace("from 'tesseract-wasm'", "from './ocr/lib.js'");
     }
+    if (file === 'packages/ui/visual.ts') {
+      stripped = stripped.replace("from '@mediapipe/tasks-vision'", "from './ocr/vision_bundle.mjs'")
+        .replace("from 'jsqr'", "from './ocr/qr.js'");
+    }
     if (file === 'apps/cli/image.ts') {
       stripped = stripped.replace("from 'pngjs'", "from './vendor/pngjs/lib/png.js'")
         .replace("from 'jpeg-js'", "from './vendor/jpeg-js/index.js'")
-        .replace("new URL('../../packages/core/assets/eng.traineddata.gz', import.meta.url)", "new URL('./ocr/eng.traineddata.gz', import.meta.url)")
+        .replaceAll("new URL('../../packages/core/assets/", "new URL('./ocr/")
         .replace("new URL('./tesseract-core.wasm', import.meta.resolve('tesseract-wasm'))", "new URL('./ocr/tesseract-core.wasm', import.meta.url)");
     }
     const target = join(destination, file.replace(/\.ts$/, '.js'));
@@ -75,6 +79,24 @@ async function copyOcr(destination, browser = false) {
   await cp('LICENSE', join(destination, 'Apache-2.0.txt'));
   await cp('docs/ocr-notices.txt', join(destination, 'NOTICE.txt'));
   await cp('packages/core/assets/leptonica-license.txt', join(destination, 'leptonica-license.txt'));
+  if (browser) await copyVision(destination);
+}
+
+async function copyVision(destination) {
+  const root = join('packages/ui/node_modules/@mediapipe/tasks-vision');
+  await cp(join(root, 'vision_bundle.mjs'), join(destination, 'vision_bundle.mjs'));
+  const wasm = join(destination, 'vision/wasm');
+  await mkdir(wasm, { recursive: true });
+  for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm',
+    'vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm']) {
+    await cp(join(root, 'wasm', file), join(wasm, file));
+  }
+  await cp('packages/ui/assets/blaze_face_short_range.tflite', join(destination, 'vision/blaze_face_short_range.tflite'));
+  const qr = await readFile('packages/ui/node_modules/jsqr/dist/jsQR.js', 'utf8');
+  await put(join(destination, 'qr.js'), qr + '\nexport default self.jsQR;\n');
+  await cp(join(root, 'package.json'), join(destination, 'mediapipe-tasks-vision-package.json'));
+  await cp('LICENSE', join(destination, 'mediapipe-tasks-vision-LICENSE'));
+  await cp('packages/ui/node_modules/jsqr/LICENSE', join(destination, 'jsqr-LICENSE'));
 }
 
 async function filesIn(root, path = '') {
@@ -111,7 +133,8 @@ await put(join(web, 'app/manifest.webmanifest'), JSON.stringify({
   ],
 }, null, 2));
 
-const modules = ['packages/core/index.ts', 'packages/core/image.ts', 'packages/ui/composer.ts', 'packages/ui/image.ts', 'packages/ui/ocr.ts', 'packages/ui/worker.ts'];
+const modules = ['packages/core/index.ts', 'packages/core/image.ts', 'packages/ui/composer.ts', 'packages/ui/image.ts',
+  'packages/ui/ocr.ts', 'packages/ui/visual.ts', 'packages/ui/worker.ts'];
 // Keep the worker and its module imports inside the PWA service worker scope.
 await compile(join(web, 'app'), [...modules, 'apps/web/app/index.ts']);
 await copyOcr(join(web, 'app/packages/ui/ocr'), true);

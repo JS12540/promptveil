@@ -15,7 +15,8 @@ export function protectedImageFile(png: string, masked: boolean) {
 
 export function mountAttachmentGuard(
   scan: (data: string) => Promise<unknown>,
-  notify: (message: string) => void
+  notify: (message: string) => void,
+  reviewFile: (file: File, reason: string, url: string) => Promise<File | undefined>
 ) {
   let pending = false;
 
@@ -33,7 +34,9 @@ export function mountAttachmentGuard(
     notify('PromptVeil is checking your attachment locally…');
     return (async () => {
       const transfer = new DataTransfer();
+      let manuallyApproved = false;
       let masked = false;
+      let identityRedacted = false;
       for (const file of files) {
         const data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -41,29 +44,34 @@ export function mountAttachmentGuard(
           reader.onerror = reader.onabort = () => reject(new Error('Attachment could not be read'));
           reader.readAsDataURL(file);
         });
-        const result = await scan(data);
-        if (result === 'unreadable') {
-          notify('PromptVeil could not read the image reliably. Use a sharper copy or review it in the side panel.');
-          return;
-        }
-        if (result === 'identity' || result === 'financial') {
-          const kind = result === 'identity' ? 'identity' : 'financial';
-          notify(`PromptVeil blocked a possible ${kind} document. Open the side panel to mask, review, and attach a protected copy.`);
-          return;
-        }
+        const result = await scan(data).catch(() => undefined);
         if (!result || typeof result !== 'object' || !('png' in result) || !('masked' in result) ||
-            typeof result.png !== 'string' || !result.png.startsWith(pngPrefix) || typeof result.masked !== 'boolean') {
-          notify('PromptVeil blocked an attachment it could not verify. Use a readable PNG or JPEG.');
-          return;
+            typeof result.png !== 'string' || !result.png.startsWith(pngPrefix) || typeof result.masked !== 'boolean' ||
+            ('identityRedacted' in result && typeof result.identityRedacted !== 'boolean')) {
+          if (!['image/png', 'image/jpeg'].includes(file.type)) {
+            notify('Choose a PNG or JPEG to review this attachment.');
+            return;
+          }
+          const reason = result === 'financial' || result === 'identity' || result === 'identity-unverified'
+            ? 'Sensitive details may still be visible.'
+            : 'PromptVeil could not verify this image. It may contain sensitive details.';
+          const choice = await reviewFile(file, reason, originPage);
+          if (!choice || location.href !== originPage) return;
+          transfer.items.add(choice);
+          manuallyApproved = true;
+          continue;
         }
         transfer.items.add(protectedImageFile(result.png, result.masked));
         masked ||= result.masked;
+        identityRedacted ||= 'identityRedacted' in result && result.identityRedacted === true;
       }
       if (location.href !== originPage) throw new Error('The chat changed before scan completion');
       replay(transfer);
-      notify(masked ? 'PromptVeil masked sensitive or hard-to-read text and attached the protected image.' :
-        'PromptVeil checked the attachment locally.');
-    })().catch(() => notify('PromptVeil could not check this attachment. The original was blocked.'))
+      notify(manuallyApproved ? 'PromptVeil attached your selection.' : identityRedacted
+        ? 'PromptVeil redacted the identity text, portrait, and QR code, then attached the protected image. Check it before sending.'
+        : masked ? 'PromptVeil masked detected text, faces, or QR codes and attached the protected image.'
+          : 'PromptVeil checked the attachment locally.');
+    })().catch(() => notify('PromptVeil could not check this attachment. Open the private composer, add masks to the image, then attach the reviewed PNG.'))
       .finally(() => { pending = false; });
   }
 

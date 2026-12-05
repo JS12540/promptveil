@@ -1,5 +1,6 @@
 import { OCRClient, layoutFlags } from 'tesseract-wasm';
 import { imageMasks, maxOcrRetryPixels, mergeOcrRetry, prepareOcrRetry } from '../core/image.ts';
+import { scanVisualRegions } from './visual.ts';
 
 export async function scanImageBitmap(bitmap: ImageBitmap, signal: AbortSignal) {
   const clients: OCRClient[] = [];
@@ -35,36 +36,46 @@ export async function scanImageBitmap(bitmap: ImageBitmap, signal: AbortSignal) 
         await engine.loadModel(bytes);
         await engine.loadImage(bitmap);
         signal.throwIfAborted();
-        const initial = imageMasks(await engine.getTextBoxes('word'), layoutFlags.StartOfLine, bitmap.width, bitmap.height);
+        const initial = imageMasks(await engine.getTextBoxes('word'), layoutFlags.StartOfLine, bitmap.width, bitmap.height,
+          false, true);
         if ((!initial.uncertain && !initial.documentKind) || bitmap.width * bitmap.height > maxOcrRetryPixels) return initial;
         const retry = prepareOcrRetry(data, bitmap.width, bitmap.height);
         if (!retry) return initial;
         await engine.loadImage(new ImageData(retry.data, retry.width, retry.height));
         signal.throwIfAborted();
-        const revised = imageMasks(await engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height, true);
+        const revised = imageMasks(await engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height,
+          true, true);
         return mergeOcrRetry(initial, revised, retry.scale);
       };
       const english = await scanModel(modelBytes);
+      let textResult = english;
       // Devanagari OCR is local and covers Hindi, Marathi, Nepali, Sanskrit,
       // and English. Run it only when English is incomplete or flags an ID.
-      if ((!english.uncertain && !english.documentKind) || bitmap.width * bitmap.height > maxOcrRetryPixels) return english;
-      signal.throwIfAborted();
-      try {
-        const regional = await fetch(new URL('./ocr/deva.traineddata.gz', import.meta.url), { signal });
-        if (!regional.ok || !regional.body) return english;
-        const regionalBytes = await new Response(regional.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-        const englishEngine = engine;
-        await englishEngine.destroy();
-        clients.splice(clients.indexOf(englishEngine), 1);
+      if ((english.uncertain || english.documentKind) && bitmap.width * bitmap.height <= maxOcrRetryPixels) {
         signal.throwIfAborted();
-        engine = new OCRClient({ wasmBinary });
-        clients.push(engine);
-        const hindi = await scanModel(regionalBytes);
-        return combineScans(english, hindi);
-      } catch (error) {
-        if (signal.aborted) throw error;
-        return english;
+        try {
+          const regional = await fetch(new URL('./ocr/deva.traineddata.gz', import.meta.url), { signal });
+          if (regional.ok && regional.body) {
+            const regionalBytes = await new Response(regional.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+            const englishEngine = engine;
+            await englishEngine.destroy();
+            clients.splice(clients.indexOf(englishEngine), 1);
+            signal.throwIfAborted();
+            engine = new OCRClient({ wasmBinary });
+            clients.push(engine);
+            textResult = combineScans(english, await scanModel(regionalBytes));
+          }
+        } catch (error) {
+          if (signal.aborted) throw error;
+        }
       }
+      signal.throwIfAborted();
+      const visual = await scanVisualRegions(bitmap, signal);
+      return {
+        ...textResult,
+        boxes: [...textResult.boxes, ...visual.faces, ...visual.codes],
+        visual,
+      };
     };
     return await Promise.race([scan(), cancelled]);
   } finally {

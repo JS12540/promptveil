@@ -1,7 +1,7 @@
 import { checkEncodedImage, checkImageDimensions, maxImageBytes, type Box } from '../core/image.ts';
 import { scanImageBitmap } from './ocr.ts';
 
-export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolean>) {
+export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolean>, onReset?: () => void) {
   const panel = document.querySelector<HTMLDetailsElement>('#image-composer')!;
   const composer = panel.closest('main')!;
   const attach = document.querySelector<HTMLButtonElement>('#image-attach')!;
@@ -31,6 +31,7 @@ export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolea
   }
 
   function reset() {
+    onReset?.();
     generation++;
     shareRevision++;
     shareFile = undefined;
@@ -40,6 +41,7 @@ export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolea
     activeFetch = undefined;
     selection = undefined;
     input.value = '';
+    manual.closest('details')!.open = false;
     attach.setAttribute('aria-expanded', String(panel.open));
     canvas.width = canvas.height = 1;
     canvas.hidden = true;
@@ -101,7 +103,10 @@ export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolea
       clearTimeout(timer);
       controller.abort();
       if (activeFetch === controller) activeFetch = undefined;
-      if (current === generation) manual.disabled = !ready;
+      if (current === generation) {
+        manual.disabled = !ready;
+        if (ready && download.disabled) manual.closest('details')!.open = true;
+      }
     }
   }
 
@@ -267,4 +272,5 @@ export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolea
   });
   document.querySelector('#image-clear')?.addEventListener('click', reset);
   document.querySelector('#clear')?.addEventListener('click', reset);
+  return { scan, reset };
 }

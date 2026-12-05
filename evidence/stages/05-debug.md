@@ -15,3 +15,5 @@ User evidence confirmed live submission of an unmasked synthetic draft. G4 now e
 Live G4 testing identified two customer ID label typos that escaped masking. G5 recognizes both, adds typing feedback, and moves diagnostics into a separate tab. [Audit](../audit/chrome-typing-diagnostics.md) · [PS-014](../sessions/PS-014.md)
 
 Browser transfer and the historical synthetic PEM finding were investigated in [PS-021](../sessions/PS-021.md).
+
+- [Packaged image protection and manual review](../sessions/PS-043.md)

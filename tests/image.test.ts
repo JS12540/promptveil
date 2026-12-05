@@ -7,8 +7,8 @@ import { PNG } from 'pngjs';
 import { createOCREngine } from 'tesseract-wasm';
 import { guardCursorImages } from '../apps/cli/agents.ts';
 import { redactImageBytes } from '../apps/cli/image.ts';
-import { applyImageMasks, checkImageDimensions, imageFormat, imageMasks, looksLikeFinancialDocument,
-  looksLikeIdentityDocument, mergeOcrRetry, prepareOcrRetry, type OcrWord } from '../packages/core/image.ts';
+import { applyImageMasks, canAutoAttachIdentityImage, checkImageDimensions, expandImageMask, imageFormat, imageMasks,
+  looksLikeFinancialDocument, looksLikeIdentityDocument, mergeOcrRetry, prepareOcrRetry, type OcrWord } from '../packages/core/image.ts';
 
 test('OCR finds sensitive word regions across lines and replaces only selected pixels', () => {
   const fixture = [
@@ -113,6 +113,26 @@ test('Devanagari identity labels mask Marathi and Nepali values', () => {
   const result = imageMasks(words, 1, 300, 120);
   assert.equal(result.documentKind, 'identity');
   for (const row of [1, 2, 3, 4]) assert.ok(result.boxes.some(box => box.top <= row * 20 && box.bottom > row * 20));
+});
+
+test('identity image auto-attachment requires readable text masks, a face mask, and a QR mask', () => {
+  const words = ['Aadhaar', 'Name', 'Sample', 'Person', 'Date', 'Birth', '01/01/2000', 'Gender', 'Female', 'Address']
+    .map((text, index) => ({ text, flags: index === 0 ? 1 : 0, confidence: 0.99,
+      rect: { left: index * 12, top: 0, right: index * 12 + 10, bottom: 8 } }));
+  const scan = imageMasks(words, 1, 200, 20, false, true);
+  assert.equal(scan.documentKind, 'identity');
+  assert.equal(scan.uncertain, false);
+  assert.equal(scan.boxes.length, words.length);
+  assert.equal(canAutoAttachIdentityImage({ documentKind: scan.documentKind, uncertain: scan.uncertain,
+    textMasks: scan.boxes.length, faces: 1, codes: 1 }), true);
+  assert.equal(canAutoAttachIdentityImage({ documentKind: scan.documentKind, uncertain: true,
+    textMasks: scan.boxes.length, faces: 1, codes: 1 }), false);
+  assert.equal(canAutoAttachIdentityImage({ documentKind: scan.documentKind, uncertain: false,
+    textMasks: scan.boxes.length, faces: 0, codes: 1 }), false);
+  assert.equal(canAutoAttachIdentityImage({ documentKind: scan.documentKind, uncertain: false,
+    textMasks: scan.boxes.length, faces: 1, codes: 0 }), false);
+  assert.deepEqual(expandImageMask({ left: 10, top: 10, right: 30, bottom: 30 }, 40, 40, 0.5, 0.5),
+    { left: 0, top: 0, right: 40, bottom: 40 });
 });
 
 test('OCR retry preserves earlier masks and document signals in source coordinates', () => {

@@ -1,4 +1,4 @@
-import { checkEncodedImage, checkImageDimensions, maxImageBytes } from '../../packages/core/image.ts';
+import { canAutoAttachIdentityImage, checkEncodedImage, checkImageDimensions, maxImageBytes } from '../../packages/core/image.ts';
 import { scanImageBitmap } from '../../packages/ui/ocr.ts';
 
 declare const chrome: {
@@ -27,10 +27,21 @@ async function classifyAttachment(data: string) {
     context.drawImage(bitmap, 0, 0);
     const flattened = await createImageBitmap(canvas);
     let masked: boolean;
+    let identityRedacted = false;
     try {
-      const result = await scanImageBitmap(flattened, AbortSignal.timeout(20_000));
-      if (result.documentKind === 'identity') return 'identity';
+      const result = await scanImageBitmap(flattened, AbortSignal.timeout(30_000));
       if (result.documentKind === 'financial') return 'financial';
+      const identity = result.documentKind === 'identity';
+      identityRedacted = identity;
+      const faceCount = result.visual?.faces.length ?? 0;
+      const codeCount = result.visual?.codes.length ?? 0;
+      const textMaskCount = result.boxes.length - faceCount - codeCount;
+      // Aadhaar's QR itself contains demographics and a portrait. Auto-attach
+      // an identity document only when OCR, portrait, and QR masking all ran.
+      if (identity && !canAutoAttachIdentityImage({
+        documentKind: result.documentKind, uncertain: result.uncertain,
+        textMasks: textMaskCount, faces: faceCount, codes: codeCount,
+      })) return 'identity-unverified';
       if (result.uncertain) return 'unreadable';
       masked = result.boxes.length > 0;
       context.fillStyle = '#000';
@@ -41,7 +52,7 @@ async function classifyAttachment(data: string) {
       flattened.close();
     }
     const result = canvas.toDataURL('image/png');
-    return result.length <= Math.ceil(maxImageBytes / 3) * 4 ? { png: result, masked } : 'unverified';
+    return result.length <= Math.ceil(maxImageBytes / 3) * 4 ? { png: result, masked, identityRedacted } : 'unverified';
   } finally {
     bitmap.close();
     canvas.width = canvas.height = 1;

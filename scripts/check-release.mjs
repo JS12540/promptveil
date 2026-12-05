@@ -17,7 +17,8 @@ for (const entry of hashes) {
   assert.ok(files.has(name), `Unexpected or duplicate checksum entry: ${name}`);
   const buffer = await readFile(files.get(name));
   assert.equal(createHash('sha256').update(buffer).digest('hex'), expected, `Checksum mismatch: ${name}`);
-  if (name !== 'site.zip') assert.ok(buffer.length <= 12_000_000, `Size budget exceeded: ${name}`);
+  if (name === 'extension.zip') assert.ok(buffer.length <= 32_000_000, `Size budget exceeded: ${name}`);
+  else if (name !== 'site.zip') assert.ok(buffer.length <= 12_000_000, `Size budget exceeded: ${name}`);
   files.delete(name);
   console.log(`${name}: ${buffer.length} bytes, checksum verified`);
 }
@@ -99,5 +100,13 @@ for (const file of [
 }
 for (const file of [
   'dist/extension/packages/ui/ocr/deva.traineddata.gz',
+  'dist/extension/packages/ui/ocr/vision_bundle.mjs',
+  'dist/extension/packages/ui/ocr/qr.js',
+  'dist/extension/packages/ui/ocr/vision/blaze_face_short_range.tflite',
+  'dist/extension/packages/ui/ocr/vision/wasm/vision_wasm_module_internal.wasm',
   'dist/web/app/packages/ui/ocr/deva.traineddata.gz',
-]) assert.ok((await stat(file)).isFile(), `Missing bundled Devanagari OCR model: ${file}`);
+  'dist/web/app/packages/ui/ocr/vision_bundle.mjs',
+  'dist/web/app/packages/ui/ocr/qr.js',
+  'dist/web/app/packages/ui/ocr/vision/blaze_face_short_range.tflite',
+  'dist/web/app/packages/ui/ocr/vision/wasm/vision_wasm_module_internal.wasm',
+]) assert.ok((await stat(file)).isFile(), `Missing bundled local image-scanning asset: ${file}`);

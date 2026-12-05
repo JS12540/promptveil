@@ -70,7 +70,10 @@ if (diagnostics && tabId !== undefined) {
   diagnostics.disabled = true;
 }
 
-mountImageComposer(needsSendPause ? async image => {
+let reviewId: string | undefined;
+const choices = document.createElement('div');
+document.querySelector('#image-status')!.after(choices);
+const composerImage = mountImageComposer(needsSendPause ? async image => {
   const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (current?.id !== tabId || current?.url !== target?.url) return false;
   const png = await new Promise<string>((resolve, reject) => {
@@ -79,6 +82,45 @@ mountImageComposer(needsSendPause ? async image => {
     reader.onerror = reader.onabort = () => reject(new Error('Could not read the protected PNG'));
     reader.readAsDataURL(image);
   });
-  return await chrome.tabs.sendMessage(tabId, { type: 'promptveil:insert-reviewed-image', png, url: current.url },
+  return await chrome.tabs.sendMessage(tabId, { type: reviewId ? 'review:protected' : 'promptveil:insert-reviewed-image', id: reviewId, png, url: current.url },
     { frameId: 0 }) === true;
-} : undefined);
+} : undefined, () => {
+  if (reviewId && tabId !== undefined) void chrome.tabs.sendMessage(tabId, { type: 'review:cancel', id: reviewId, url: target?.url }, { frameId: 0 }).catch(() => {});
+  reviewId = undefined;
+  choices.replaceChildren();
+});
+if (needsSendPause) {
+  let loading = false;
+  const syncReview = async () => {
+    if (loading || document.hidden) return;
+    loading = true;
+    try {
+      const held = await chrome.tabs.sendMessage(tabId, { type: 'review:get', id: reviewId, url: target?.url }, { frameId: 0 }) as
+        { id?: string; data?: string; reason?: string; expired?: boolean } | undefined;
+      if (held?.expired && reviewId) composerImage.reset();
+      if (!held?.data || !held.id) return;
+      const [header, payload] = held.data.split(',');
+      const blob = new Blob([Uint8Array.from(atob(payload), c => c.charCodeAt(0))], { type: header.slice(5).split(';')[0] });
+      const scan = composerImage.scan(new File([blob], 'attachment', { type: blob.type }));
+      reviewId = held.id;
+      choices.textContent = held.reason + ' The chat service may receive the original immediately.';
+      for (const label of ['Attach original anyway', 'Cancel']) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.onclick = async event => {
+          if (!event.isTrusted || reviewId !== held.id) return;
+          const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (active?.id !== tabId || active.url !== target?.url) return;
+          await chrome.tabs.sendMessage(tabId, { type: label === 'Cancel' ? 'review:cancel' : 'review:original', id: held.id, url: target?.url }, { frameId: 0 });
+          composerImage.reset();
+        };
+        choices.append(button);
+      }
+      await scan;
+    } catch { /* The chat may have closed. */ }
+    finally { loading = false; }
+  };
+  void syncReview();
+  window.setInterval(syncReview, 1200);
+}
+

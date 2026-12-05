@@ -5,7 +5,8 @@ import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import jpeg from 'jpeg-js';
 import { createOCREngine, layoutFlags } from 'tesseract-wasm';
-import { applyImageMasks, checkEncodedImage, checkImageDimensions, imageMasks, maxImageBytes } from '../../packages/core/image.ts';
+import { applyImageMasks, checkEncodedImage, checkImageDimensions, imageMasks, maxImageBytes,
+  mergeOcrRetry, prepareOcrRetry } from '../../packages/core/image.ts';
 
 export async function protectImage(args: string[]) {
   const { values } = parseArgs({ args, options: { file: { type: 'string' }, out: { type: 'string' } } });
@@ -55,7 +56,16 @@ export async function redactImageBytes(input: Buffer, expectedFormat?: 'png' | '
     engine.loadModel(gunzipSync(modelBytes));
     const data = new Uint8ClampedArray(image.data);
     engine.loadImage({ data, width: image.width, height: image.height, colorSpace: 'srgb' });
-    const { boxes, uncertain, documentKind } = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, image.width, image.height);
+    let scan = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, image.width, image.height);
+    if (scan.uncertain && !scan.documentKind) {
+      const retry = prepareOcrRetry(data, image.width, image.height);
+      if (retry) {
+        engine.loadImage({ data: retry.data, width: retry.width, height: retry.height, colorSpace: 'srgb' });
+        const revised = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height, true);
+        scan = mergeOcrRetry(scan, revised, retry.scale);
+      }
+    }
+    const { boxes, uncertain, documentKind } = scan;
     applyImageMasks(image.data, image.width, boxes);
     const output = new PNG({ width: image.width, height: image.height });
     output.data = image.data;

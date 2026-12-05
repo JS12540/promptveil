@@ -1,5 +1,5 @@
 import { OCRClient, layoutFlags } from 'tesseract-wasm';
-import { imageMasks } from '../core/image.ts';
+import { imageMasks, maxOcrRetryPixels, mergeOcrRetry, prepareOcrRetry } from '../core/image.ts';
 
 export async function scanImageBitmap(bitmap: ImageBitmap, signal: AbortSignal) {
   let client: OCRClient | undefined;
@@ -27,7 +27,22 @@ export async function scanImageBitmap(bitmap: ImageBitmap, signal: AbortSignal) 
       await engine.loadImage(bitmap);
       signal.throwIfAborted();
       const words = await engine.getTextBoxes('word');
-      return imageMasks(words, layoutFlags.StartOfLine, bitmap.width, bitmap.height);
+      const initial = imageMasks(words, layoutFlags.StartOfLine, bitmap.width, bitmap.height);
+      if (!initial.uncertain || initial.documentKind || bitmap.width * bitmap.height > maxOcrRetryPixels) return initial;
+      signal.throwIfAborted();
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      canvas.width = canvas.height = 1;
+      const retry = prepareOcrRetry(data, bitmap.width, bitmap.height);
+      if (!retry) return initial;
+      await engine.loadImage(new ImageData(retry.data, retry.width, retry.height));
+      signal.throwIfAborted();
+      const revised = imageMasks(await engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height, true);
+      return mergeOcrRetry(initial, revised, retry.scale);
     };
     return await Promise.race([scan(), cancelled]);
   } finally {

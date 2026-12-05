@@ -411,7 +411,7 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
 
     const sensitivePath = resolve('tests/fixtures/agent-image.png');
-    const masked = page.getByText('PromptVeil masked sensitive text and attached the protected image.');
+    const masked = page.getByText('PromptVeil masked sensitive or hard-to-read text and attached the protected image.');
     for (const attach of [path => picker.setInputFiles(path), chooseDetached, pasteImage, dropImage]) {
       await attach(sensitivePath);
       await masked.waitFor({ timeout: 25_000 });
@@ -456,6 +456,9 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     for (const [name, title] of [
       ['pan', 'Permanent Account Number Card'], ['passport', 'Passport'],
       ['licence', 'Driver License'], ['national-id', 'Documento Nacional de Identidad'],
+      ['uk-licence', 'United Kingdom Driving Licence'], ['us-employment', 'Employment Authorization Document'],
+      ['eu-residence', 'Biometric Residence Card'], ['canada-pr', 'Permanent Resident Card'],
+      ['australia-proof', 'ImmiCard'], ['nz-licence', 'New Zealand Driver Licence'],
     ]) {
       await picker.setInputFiles(await fixtureFile(name, [title, 'SYNTHETIC TEST DOCUMENT']));
       await blocked.waitFor({ timeout: 25_000 });
@@ -467,12 +470,38 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     const blankPath = join(temp, 'no-readable-text.png');
     await writeFile(blankPath, await imageFixture(page, 'image/png', false, true));
     await picker.setInputFiles(blankPath);
-    await page.getByText('PromptVeil blocked an attachment it could not verify. Use a readable PNG or JPEG.').waitFor({ timeout: 25_000 });
+    await page.getByText('PromptVeil could not read the image reliably.').waitFor({ timeout: 25_000 });
     const cleanPath = await fixtureFile('clean-forecast', ['Weekend forecast: Sunny skies.', 'Carry an umbrella on Monday.']);
     await picker.setInputFiles([sensitivePath, documentPath]);
     await blocked.waitFor({ timeout: 25_000 });
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     const checked = page.getByText('PromptVeil checked the attachment locally.');
+    const tree = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 585;
+      canvas.height = 552;
+      const ctx = canvas.getContext('2d');
+      const entries = ['Start Here', 'Interview Preparation', 'System Design', 'Coding Practice',
+        'Passport renewal checklist.pdf', 'Driving licence guide.pdf', 'Bank statement template.pdf',
+        'Evaluation Methods', 'Red Teaming Guide.pdf', 'Automation Guide.pdf', 'Reference Notes.pdf'];
+      ctx.font = '10px Arial';
+      for (let i = 0; i < 39; i++) {
+        const top = i * 14;
+        ctx.fillStyle = i % 2 ? '#292929' : '#222222';
+        ctx.fillRect(0, top, 585, 14);
+        ctx.fillStyle = '#449ac7';
+        ctx.fillRect(22, top + 4, 9, 7);
+        ctx.fillStyle = '#d0d0d0';
+        ctx.fillText(String(i + 1).padStart(2, '0') + ' — ' + entries[i % entries.length], 36, top + 10);
+      }
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const treePath = join(temp, 'dark-folder-tree.png');
+    await writeFile(treePath, Buffer.from(tree, 'base64'));
+    await picker.setInputFiles(treePath);
+    await masked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(({ name }) => name)),
+      ['promptveil-protected.png', 'promptveil-protected.png']);
     await picker.setInputFiles(cleanPath);
     await checked.waitFor({ timeout: 25_000 });
     await pasteImage(cleanPath);

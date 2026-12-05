@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { guardCursorImages } from '../apps/cli/agents.ts';
-import { applyImageMasks, checkImageDimensions, imageFormat, imageMasks, looksLikeFinancialDocument, looksLikeIdentityDocument, type OcrWord } from '../packages/core/image.ts';
+import { applyImageMasks, checkImageDimensions, imageFormat, imageMasks, looksLikeFinancialDocument,
+  looksLikeIdentityDocument, mergeOcrRetry, prepareOcrRetry, type OcrWord } from '../packages/core/image.ts';
 
 test('OCR finds sensitive word regions across lines and replaces only selected pixels', () => {
   const fixture = [
@@ -37,6 +38,18 @@ test('automatic screening flags identity documents even when the full ID number 
     'Driver License\nProvince of Ontario',
     'Driving Licence\nUnited Kingdom',
     'National Identity Card\nRepublic of Kenya',
+    'UNITED KINGDOM\nDRIVING LICENCE',
+    'United States of America\nEmployment Authorization Document',
+    'United States of America\nSocial Security Card',
+    'United States Passport Card',
+    'Canada\nPermanent Resident Card',
+    'European Union\nNational Identity Photocard',
+    'Ireland\nIrish Residence Permit',
+    'Ireland\nPublic Services Card',
+    'United Kingdom\nCertificate of Naturalisation',
+    'European Union\nBirth Certificate',
+    'Australia\nImmiCard',
+    'New Zealand\nDriver Licence',
     'Carte Nationale d’Identité\nRépublique française',
     'Documento Nacional de Identidad\nEspaña',
     'Cédula de Identidad\nRepública de Chile',
@@ -49,7 +62,8 @@ test('automatic screening flags identity documents even when the full ID number 
   ];
   for (const text of fixtures) assert.equal(looksLikeIdentityDocument(text), true, text);
   for (const text of ['Draft a reply about the damaged shipment', 'Refund amount $48', 'Government of India weather report',
-    'Product ID: 48372651', 'Tracking number 0000 0000 0000']) {
+    'Product ID: 48372651', 'Tracking number 0000 0000 0000', 'Passport number: TEST-0000',
+    '01 Passport renewal checklist.pdf\n02 Driver Licence application guide.pdf\n03 National Identity Card guide.pdf']) {
     assert.equal(looksLikeIdentityDocument(text), false, text);
   }
   const words = ['Permanent', 'Account', 'Number', 'Card'].map((text, index) => ({
@@ -59,6 +73,51 @@ test('automatic screening flags identity documents even when the full ID number 
   assert.deepEqual(imageMasks(words, 1, 100, 20), { boxes: [], uncertain: false, documentKind: 'identity' });
   assert.equal(looksLikeFinancialDocument('Details of Statement\nSavings Account\nAccount Number'), true);
   assert.equal(looksLikeFinancialDocument('Please email a copy of the bank statement.'), false);
+  assert.equal(looksLikeFinancialDocument('Building Society Statement\nSort code'), true);
+  assert.equal(looksLikeFinancialDocument('Wage and Tax Statement\nEmployee'), true);
+  assert.equal(looksLikeFinancialDocument('Pay stub\nNet pay'), true);
+  assert.equal(looksLikeFinancialDocument('Bank statement example.pdf\nAccount details guide.pdf'), false);
+});
+
+test('document labels mask regional identifiers without masking ordinary references', () => {
+  const lines = [
+    ['National Insurance number:', 'ZZ 00 00 00 A'], ['Social Insurance Number:', '000-000-000'],
+    ['PPSN:', '0000000ZZ'], ['Tax File Number:', '000 000 000'],
+    ['IRD number:', '00-000-000'], ['Passport number:', 'TEST-0000'], ['Reference:', 'TEST-0000'],
+  ];
+  const words = lines.flatMap((fields, row) => fields.map((text, column) => ({
+    text, flags: column === 0 ? 1 : 0, confidence: 0.99,
+    rect: { left: 5 + column * 100, top: row * 20, right: 85 + column * 100, bottom: row * 20 + 12 },
+  })));
+  assert.deepEqual(imageMasks(words, 1, 200, 160).boxes.map(box => [box.left, box.top]),
+    [[102, 0], [102, 17], [102, 37], [102, 57], [102, 77], [102, 97]]);
+});
+
+test('OCR retry preserves earlier masks and document signals in source coordinates', () => {
+  const original = new Uint8ClampedArray([20, 20, 20, 255, 25, 25, 25, 255]);
+  const retry = prepareOcrRetry(original, 2, 1)!;
+  assert.deepEqual([retry.width, retry.height, retry.scale], [6, 3, 3]);
+  assert.ok(retry.data[0] > 200);
+  assert.equal(original[0], 20);
+  const initial = { boxes: [{ left: 4, top: 5, right: 8, bottom: 9 }], uncertain: true, documentKind: 'identity' } as const;
+  const first = { ...initial, boxes: [...initial.boxes] };
+  const second = { boxes: [{ left: 19, top: 21, right: 25, bottom: 27 }], uncertain: false, documentKind: undefined };
+  assert.deepEqual(mergeOcrRetry(first, second, 2), {
+    boxes: [...first.boxes, { left: 9, top: 10, right: 13, bottom: 14 }], uncertain: false, documentKind: 'identity',
+  });
+  assert.equal(mergeOcrRetry(first, { ...second, uncertain: true }, 2).uncertain, true);
+});
+
+test('a readable OCR retry masks ambiguous words while sparse retries still stop', () => {
+  const words = Array.from({ length: 13 }, (_, index) => ({
+    text: index === 12 ? 'unreadable' : 'example', flags: 0, confidence: index === 12 ? 0.25 : 0.99,
+    rect: { left: index * 20, top: 0, right: index * 20 + 10, bottom: 10 },
+  }));
+  assert.equal(imageMasks(words, 1, 300, 20).uncertain, true);
+  assert.deepEqual(imageMasks(words, 1, 300, 20, true), {
+    boxes: [{ left: 237, top: 0, right: 253, bottom: 13 }], uncertain: false, documentKind: undefined,
+  });
+  assert.equal(imageMasks(words.slice(-3), 1, 300, 20, true).uncertain, true);
 });
 
 test('manual review suggests masks for unlabeled Aadhaar and spaced PAN fields', () => {

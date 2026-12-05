@@ -31,7 +31,7 @@ async function classifyAttachment(data: string) {
       const result = await scanImageBitmap(flattened, AbortSignal.timeout(20_000));
       if (result.documentKind === 'identity') return 'identity';
       if (result.documentKind === 'financial') return 'financial';
-      if (result.uncertain) return 'unverified';
+      if (result.uncertain) return 'unreadable';
       masked = result.boxes.length > 0;
       context.fillStyle = '#000';
       for (const { left, top, right, bottom } of result.boxes) {

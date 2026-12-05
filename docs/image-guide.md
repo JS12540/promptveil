@@ -8,6 +8,8 @@ With PromptVeil enabled and site access allowed, use the chat's normal file pick
 
 Possible identity documents, bank statements, and uncertain or unsupported files stay blocked with an on-page notice. If any file in a selection is blocked, that whole selection stays out of the chat. For a blocked screenshot you still need to share, use the private composer to mask and review it, then attach the reviewed PNG directly. Review both sides, portraits, and machine-readable codes on government documents.
 
+When the first scan struggles with small or dark text, PromptVeil retries with a larger, higher-contrast copy within the image limits. If enough text is readable, it masks the remaining low-confidence words along with detected sensitive text. The new PNG preserves the original appearance outside masked regions. If too little text is readable, the original stays blocked and you can review it in the side panel.
+
 ## See automatic masking and blocking
 
 1. [Download the fictional support ticket](assets/image-guide/native-attachment-before.png) and attach it in the chat using the file picker, paste, or drag-and-drop.
@@ -60,4 +62,4 @@ Open the web composer in Chrome. Select **Install PromptVeil** if it appears. Ot
 
 ## Scan limits
 
-Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. The native chat guard can hold up to two files per action. The relay and Cursor hook use a 4 MiB image limit. OCR is designed for printed English. It can flag common document titles such as Aadhaar, PAN cards, licences and national IDs, plus passport machine-readable lines. Small, blurred, rotated, handwritten, and non-English text can be missed. Faces and QR codes need manual masks. If there are no suggested masks or the scan fails, add a mask before exporting.
+Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. The native chat guard can hold up to two files per action. The relay and Cursor hook use a 4 MiB image limit. OCR is designed for printed English. Tested document signals include passports and machine-readable lines, US employment authorization and Social Security cards, UK driving licences, EU identity and residence cards, Canadian permanent resident cards, Australian ImmiCards, New Zealand driver licences, and Indian Aadhaar and PAN cards. Small, blurred, rotated, handwritten, and non-English text can be missed. Faces and QR codes need manual masks. If there are no suggested masks or the scan fails, add a mask before exporting.

@@ -42,6 +42,10 @@ export function mountAttachmentGuard(
           reader.readAsDataURL(file);
         });
         const result = await scan(data);
+        if (result === 'unreadable') {
+          notify('PromptVeil could not read the image reliably. Use a sharper copy or review it in the side panel.');
+          return;
+        }
         if (result === 'identity' || result === 'financial') {
           const kind = result === 'identity' ? 'identity' : 'financial';
           notify(`PromptVeil blocked a possible ${kind} document. Open the side panel to mask, review, and attach a protected copy.`);
@@ -57,7 +61,7 @@ export function mountAttachmentGuard(
       }
       if (location.href !== originPage) throw new Error('The chat changed before scan completion');
       replay(transfer);
-      notify(masked ? 'PromptVeil masked sensitive text and attached the protected image.' :
+      notify(masked ? 'PromptVeil masked sensitive or hard-to-read text and attached the protected image.' :
         'PromptVeil checked the attachment locally.');
     })().catch(() => notify('PromptVeil could not check this attachment. The original was blocked.'))
       .finally(() => { pending = false; });

@@ -72,6 +72,10 @@ const rules: Rule[] = [
   ['street_address', 'mask', /\b(?:street|home|mailing|billing|shipping)[ _-]+address["']?[ \t]*[:=][ \t]*["']?(\d[\p{L}\p{M}\d .,'’#/-]{4,150})/giu, true, value => /\p{L}/u.test(value)],
   ['date_of_birth', 'mask', /\b(?:date[ _-]+of[ _-]+birth|birth[ _-]+date|dob)["']?[ \t]*[:=][ \t]*["']?(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})\b/gi, true],
   ['ssn', 'mask', /\b(?:ssn|social[ _-]+security[ _-]+(?:number|no))["']?[ \t]*[:=][ \t]*["']?(\d{3}[- ]?\d{2}[- ]?\d{4})\b/gi, true],
+  ['government_id', 'mask', /\b(?:national insurance (?:number|no\.?)|nino)[ \t]*[:=][ \t]*([a-z]{2}(?:[ -]?\d{2}){3}[ -]?[a-d])\b/gi, true],
+  ['government_id', 'mask', /\b(?:social insurance (?:number|no\.?)|sin|tax file (?:number|no\.?)|tfn|ird (?:number|no\.?))[ \t]*[:=][ \t]*(\d{2,3}[ -]?\d{3}[ -]?\d{3})\b/gi, true],
+  ['government_id', 'mask', /\b(?:personal public service (?:number|no\.?)|ppsn)[ \t]*[:=][ \t]*(\d{7}[ -]?[a-z]{1,2})\b/gi, true],
+  ['government_id', 'mask', /\b(?:passport|(?:driving|driver(?:['’]s|s)?) licen[cs]e|residence permit|national id)[ \t]+(?:number|no\.?)[ \t]*[:=][ \t]*([a-z0-9][a-z0-9-]{4,23})\b/gi, true, value => /\d/.test(value)],
   ['card', 'mask', /\b(?:card(?:\s+number)?)(?:\s+is|\s*[:=])\s*(\d(?:[ -]?\d){12,18})(?!\d)/gi, true, luhn],
   // Keep localized rules label-anchored so ordinary numbers and prose stay intact.
   ['customer_id', 'mask', /(?<![\p{L}\p{M}\p{N}_])(?:ID de cliente|identifiant client|Kundennummer|ID do cliente|ग्राहक आईडी|معرّف العميل|客户编号|顧客番号|고객 번호)[ \t]*[:=：]\s*([a-z0-9-]{4,64})(?![\p{L}\p{M}\p{N}_-])/giu, true, value => /\d/.test(value)],

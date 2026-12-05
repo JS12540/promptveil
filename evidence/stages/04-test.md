@@ -69,3 +69,5 @@ See [PS-035](../sessions/PS-035.md) for the before-and-after assets and responsi
 See [PS-036](../sessions/PS-036.md) for detached picker coverage, side-panel clipboard input, and reviewed PNG transfer.
 
 See [PS-037](../sessions/PS-037.md) for the six plugin hook contract checks and isolated Codex installation.
+
+See [PS-038](../sessions/PS-038.md) for the dark folder-list regression and representative English document fixtures.

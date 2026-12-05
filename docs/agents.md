@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.1 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.2 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.2/promptveil-1.3.2.tgz
 promptveil --help
 ```
 
@@ -123,7 +123,7 @@ promptveil doctor claude-code
 
 Send an ordinary synthetic prompt first, then try the fictional [customer-support example](quick-start.md#scan-your-first-prompt). The guard should stop the flagged submission. Protect the prompt with the CLI and submit the protected text. Hook execution, trust, and failure behavior depend on the host, so verify in the agent session you plan to use.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.2/promptveil-1.3.2.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

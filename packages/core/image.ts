@@ -6,8 +6,8 @@ export const maxImagePixels = 12_000_000;
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type OcrWord = { rect: Box; flags: number; confidence: number; text: string };
 
-const aadhaarTitle = /\b(?:aadha{1,2}r|uidai|unique identification authority of india)\b|आधार/iu;
-const indianIssuer = /\b(?:income tax department|(?:govt\.?|government) of india)\b/i;
+const aadhaarTitle = /\b(?:aadha{1,2}r|uidai|unique identification authority of india)\b|\u0906\u0927\u093E\u0930/iu;
+const indianIssuer = /\b(?:income tax department|(?:govt\.?|government) of india)\b|\u092D\u093E\u0930\u0924\s+\u0938\u0930\u0915\u093E\u0930/i;
 const aadhaarNumber = /\b(?:[2-9]\d{3}|[xX*]{4})(?:[ \t-]?(?:\d{4}|[xX*]{4}))[ \t-]?\d{4}\b/g;
 const panNumber = /\b[A-Z]{5}[ \t]*\d{4}[ \t]*[A-Z]\b/gi;
 const documentTitle = /\b(?:permanent account number(?: card)?|national (?:identity|identification|id) (?:card|photocard)|identity card|passport card|residence (?:permit|card)|residency card|permanent resident(?: identification)? card|biometric residence (?:permit|card)|employment authori[sz]ation (?:document|card)|social security card|immi ?card|proof of age card|driver(?:['’]s|s)? licen[cs]e|driving licen[cs]e|voter (?:id|identity) card|carte (?:nationale d.identite|d.identite)|documento (?:nacional de identidad|de identificacao)|cedula de identidad|personalausweis|carta d.identita)\b/;
@@ -21,11 +21,15 @@ const referenceTitle = /^\s*[:–-]?\s*(?:renewal|application|guide|checklist|te
 // Document-level signals matter even when only one field is readable. An ID
 // can also carry a portrait, barcode, or data in a script the OCR missed.
 export function looksLikeIdentityDocument(text: string) {
-  const lines = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/\r?\n/)
+  // Preserve combining marks for Indic, Arabic, and other scripts. Accent
+  // folding is kept separately for the Latin-only document-name recognizers.
+  const lines = text.normalize('NFC').toLowerCase().split(/\r?\n/)
     .map(line => line.trim()).filter(line => !fileRow.test(line));
   const normalized = lines.join(' ').replace(/\s+/g, ' ');
+  const folded = normalized.normalize('NFKD').replace(/\p{M}/gu, '');
   return aadhaarTitle.test(normalized) ||
-    identityTitleAppears(normalized) ||
+    aadhaarTitle.test(folded) ||
+    identityTitleAppears(folded) ||
     lines.some(line => line.split(/[ \t]+/).length <= 7 && passportTitle.test(line)) ||
     (passport.test(text.toLowerCase()) && identityFields.test(normalized)) ||
     (indianIssuer.test(normalized) && (normalized.search(panNumber) !== -1 || normalized.search(aadhaarNumber) !== -1)) ||
@@ -118,6 +122,7 @@ export function imageMasks(words: OcrWord[], startOfLine: number, width: number,
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) findings.push({ start: match.index, end: match.index + match[0].length });
     }
+    findings.push(...identityFieldValues(text));
     findings.sort((a, b) => a.start - b.start);
   }
   const boxes = [];
@@ -130,10 +135,39 @@ export function imageMasks(words: OcrWord[], startOfLine: number, width: number,
     const finding = findings[index];
     if (!(coverUncertain && span.uncertain) && (!finding || finding.start >= span.end)) continue;
     const { left, top, right, bottom } = span.rect;
-    boxes.push({ left: Math.max(0, left - 3), top: Math.max(0, top - 3),
-      right: Math.min(width, right + 3), bottom: Math.min(height, bottom + 3) });
+    const margin = documentKind === 'identity' ? Math.max(4, Math.round((bottom - top) * 0.25)) : 3;
+    boxes.push({ left: Math.max(0, left - margin), top: Math.max(0, top - margin),
+      right: Math.min(width, right + margin), bottom: Math.min(height, bottom + margin) });
   }
   return { boxes, uncertain: !spans.length || (!coverUncertain && reliable < spans.length), documentKind };
+}
+
+function identityFieldValues(text: string) {
+  const ranges: { start: number; end: number }[] = [];
+  const lines: { start: number; end: number; text: string }[] = [];
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    lines.push({ start: offset, end: offset + line.length, text: line });
+    offset += line.length + 1;
+  }
+  const labels = /(?:\bname\b|\u0928\u093E\u092E|\u0928\u093E\u0935|\bdate of birth\b|\bdob\b|\u091C\u0928\u094D\u092E\s*(?:\u0924\u093F\u0925\u093F|\u0924\u093E\u0930\u0940\u0916|\u092E\u093F\u0924\u093F)|\bgender\b|\u0932\u093F\u0902\u0917|\u0932\u093F\u0919\u094D\u0917|\baddress\b|\u092A\u0924\u093E|\u092A\u0924\u094D\u0924\u093E|\u0920\u0947\u0917\u093E\u0928\u093E|\baadhaar(?: number)?\b|\buid\b|\u0906\u0927\u093E\u0930(?:\s+\u0938\u0902\u0916\u094D\u092F\u093E)?|\bpassport number\b|\bpan number\b)\s*[:?-]?/giu;
+  for (const [index, line] of lines.entries()) {
+    for (const match of line.text.matchAll(labels)) {
+      const valueStart = line.start + match.index + match[0].length;
+      if (valueStart < line.end && line.text.slice(match.index + match[0].length).trim()) {
+        ranges.push({ start: valueStart, end: line.end });
+      } else if (/address|\u092A\u0924\u093E|\u092A\u0924\u094D\u0924\u093E|\u0920\u0947\u0917\u093E\u0928\u093E/iu.test(match[0])) {
+        // Postal addresses often wrap across multiple OCR lines. Mask the
+        // remaining card text rather than guessing where the address ends.
+        for (let next = index + 1; next < lines.length; next++) {
+          if (lines[next].end > lines[next].start) ranges.push({ start: lines[next].start, end: lines[next].end });
+        }
+      } else if (index + 1 < lines.length && lines[index + 1].end > lines[index + 1].start) {
+        ranges.push({ start: lines[index + 1].start, end: lines[index + 1].end });
+      }
+    }
+  }
+  return ranges;
 }
 
 export const maxOcrRetryPixels = 6_000_000;

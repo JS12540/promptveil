@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { createOCREngine } from 'tesseract-wasm';
 import { guardCursorImages } from '../apps/cli/agents.ts';
 import { redactImageBytes } from '../apps/cli/image.ts';
 import { applyImageMasks, checkImageDimensions, imageFormat, imageMasks, looksLikeFinancialDocument,
@@ -96,6 +98,23 @@ test('document labels mask regional identifiers without masking ordinary referen
     [[102, 0], [102, 17], [102, 37], [102, 57], [102, 77], [102, 97]]);
 });
 
+test('Devanagari identity labels mask Marathi and Nepali values', () => {
+  const lines = [
+    ['\u0906\u0927\u093E\u0930'],
+    ['\u0928\u093E\u0935:', '\u0938\u093E\u0935\u093F\u0924\u094D\u0930\u0940'],
+    ['\u091C\u0928\u094D\u092E \u092E\u093F\u0924\u093F:', '01/01/2000'],
+    ['\u0932\u093F\u0919\u094D\u0917:', '\u092E\u0939\u093F\u0932\u093E'],
+    ['\u0920\u0947\u0917\u093E\u0928\u093E:', '\u0915\u093E\u0920\u092E\u093E\u0921\u094C'],
+  ];
+  const words = lines.flatMap((line, row) => line.map((text, column) => ({
+    text, flags: column === 0 ? 1 : 0, confidence: 0.99,
+    rect: { left: column * 100, top: row * 20, right: column * 100 + 80, bottom: row * 20 + 12 },
+  })));
+  const result = imageMasks(words, 1, 300, 120);
+  assert.equal(result.documentKind, 'identity');
+  for (const row of [1, 2, 3, 4]) assert.ok(result.boxes.some(box => box.top <= row * 20 && box.bottom > row * 20));
+});
+
 test('OCR retry preserves earlier masks and document signals in source coordinates', () => {
   const original = new Uint8ClampedArray([20, 20, 20, 255, 25, 25, 25, 255]);
   const retry = prepareOcrRetry(original, 2, 1)!;
@@ -130,10 +149,10 @@ test('manual review suggests masks for unlabeled Aadhaar and spaced PAN fields',
   }))), 1, 150, 100);
   const aadhaar = scan([['Aadhaar'], ['XXXX', 'XXXX', '0000'], ['01/01/2000']]);
   assert.equal(aadhaar.documentKind, 'identity');
-  assert.deepEqual(aadhaar.boxes.map(box => [box.left, box.top]), [[0, 17], [22, 17], [47, 17], [0, 37]]);
+  assert.deepEqual(aadhaar.boxes.map(box => [box.left, box.top]), [[0, 16], [21, 16], [46, 16], [0, 36]]);
   const pan = scan([['Govt.', 'of', 'India'], ['ZZZZZ', '0000', 'Z'], ['SAMPLE']]);
   assert.equal(pan.documentKind, 'identity');
-  assert.deepEqual(pan.boxes.map(box => [box.left, box.top]), [[0, 17], [22, 17], [47, 17]]);
+  assert.deepEqual(pan.boxes.map(box => [box.left, box.top]), [[0, 16], [21, 16], [46, 16]]);
   assert.deepEqual(scan([['Refund', '$48'], ['01/01/2000']]).boxes, []);
 });
 
@@ -148,6 +167,32 @@ test('the synthetic dark folder tree produces a protected PNG with the same dime
   assert.deepEqual([protectedImage.width, protectedImage.height], [original.width, original.height]);
   const background = (20 * original.width + 500) * 4;
   assert.deepEqual(protectedImage.data.subarray(background, background + 4), original.data.subarray(background, background + 4));
+});
+
+test('local Devanagari OCR recognizes a synthetic Aadhaar-style card and masks labeled identity values', async () => {
+  const bytes = await readFile(new URL('./fixtures/synthetic-hindi-id.png', import.meta.url));
+  const result = await redactImageBytes(bytes, 'png');
+  assert.equal(result.documentKind, 'identity');
+  assert.ok(result.maskCount >= 3, `Expected multiple labeled values to be masked, got ${result.maskCount}`);
+  assert.equal(result.uncertain, true, 'Low-confidence OCR must remain a review/block outcome');
+  const original = PNG.sync.read(bytes);
+  const protectedImage = PNG.sync.read(result.png);
+  assert.deepEqual([protectedImage.width, protectedImage.height], [original.width, original.height]);
+  assert.ok(protectedImage.data.some((value, index) => value !== original.data[index]), 'Expected the protected pixels to change');
+  const dateValue = (174 * protectedImage.width + 205) * 4;
+  assert.deepEqual(Array.from(protectedImage.data.subarray(dateValue, dateValue + 4)), [0, 0, 0, 255],
+    'The leading OCR-clipped character in the synthetic date stays covered');
+  const engine = await createOCREngine({ wasmBinary: await readFile(new URL('../node_modules/tesseract-wasm/dist/tesseract-core.wasm', import.meta.url)) });
+  try {
+    engine.loadModel(gunzipSync(await readFile(new URL('../packages/core/assets/deva.traineddata.gz', import.meta.url))));
+    engine.loadImage({ data: new Uint8ClampedArray(protectedImage.data), width: protectedImage.width,
+      height: protectedImage.height, colorSpace: 'srgb' });
+    const remaining = engine.getTextBoxes('word').map(word => word.text).join(' ');
+    assert.doesNotMatch(remaining, /नमूना|व्यक्ति|01\/01\/2000|1234/u,
+      'The protected image should not reveal the synthetic name, date, or identifier');
+  } finally {
+    engine.destroy();
+  }
 });
 
 test('the Cursor prompt hook blocks ID and sensitive image paths before submission', async () => {

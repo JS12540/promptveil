@@ -17,7 +17,7 @@ for (const entry of hashes) {
   assert.ok(files.has(name), `Unexpected or duplicate checksum entry: ${name}`);
   const buffer = await readFile(files.get(name));
   assert.equal(createHash('sha256').update(buffer).digest('hex'), expected, `Checksum mismatch: ${name}`);
-  if (name !== 'site.zip') assert.ok(buffer.length <= 3_000_000, `Size budget exceeded: ${name}`);
+  if (name !== 'site.zip') assert.ok(buffer.length <= 12_000_000, `Size budget exceeded: ${name}`);
   files.delete(name);
   console.log(`${name}: ${buffer.length} bytes, checksum verified`);
 }
@@ -89,6 +89,15 @@ assert.match(webApp, /<meta http-equiv="Content-Security-Policy" content="defaul
 assert.doesNotMatch(webApp, /<script(?![^>]*\ssrc="\.\/apps\/web\/app\/index\.js")[^>]*>/i);
 for (const name of ['LICENSE', 'NOTICE', 'README.md']) assert.ok((await stat(`dist/cli/package/${name}`)).isFile());
 
-for (const file of ['apps/gateway/image-worker.js', 'apps/cli/ocr/tesseract-core.wasm', 'apps/cli/ocr/eng.traineddata.gz']) {
+for (const file of [
+  'apps/gateway/image-worker.js',
+  'apps/cli/ocr/tesseract-core.wasm',
+  'apps/cli/ocr/eng.traineddata.gz',
+  'apps/cli/ocr/deva.traineddata.gz',
+]) {
   assert.ok((await stat('dist/cli/package/' + file)).isFile());
 }
+for (const file of [
+  'dist/extension/packages/ui/ocr/deva.traineddata.gz',
+  'dist/web/app/packages/ui/ocr/deva.traineddata.gz',
+]) assert.ok((await stat(file)).isFile(), `Missing bundled Devanagari OCR model: ${file}`);

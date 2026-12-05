@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.3.1 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.3.2 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Install the CLI directly from the tagged GitHub release. End users do not need a source checkout or release folder. The versioned release URL becomes available once the tag is published. For a local development build, use `npm run build` from the repository root.
 
 ```bash
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.2/promptveil-1.3.2.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -201,7 +201,7 @@ Use `promptveil protect --redact` for source code, logs, or mixed text. It recog
 
 ## Protect an image
 
-On supported chat pages, PromptVeil holds native file-picker selections, pasted images, and dropped files for on-device scanning. When it can locate supported sensitive text, it masks those pixels and attaches the protected PNG automatically. Possible identity or financial documents and uncertain or unsupported scans are blocked. See the [image guide](docs/image-guide.md) for the supported paths and limits.
+On supported chat pages, PromptVeil holds native file-picker selections, pasted images, and dropped files for on-device scanning. When it can locate supported sensitive text, it masks those pixels and attaches the protected PNG automatically. Image OCR uses English plus a Devanagari fallback covering Hindi, Marathi, Nepali, and Sanskrit when scans are incomplete or likely Indian identity documents. Possible identity or financial documents and uncertain or unsupported scans are blocked. Face portraits and QR codes still need review and manual masks. See the [image guide](docs/image-guide.md) for the supported paths and limits.
 
 | Fictional screenshot before scanning | Protected PNG received by the test chat |
 | --- | --- |
@@ -217,13 +217,13 @@ From a terminal, use the source command after dependency installation or replace
 node apps/cli/index.ts protect-image --file ./fixture.png --out ./protected.png
 ```
 
-Open the output and review it before attaching it to an AI chat or coding agent. The current image scanner is designed for printed English text in PNG and JPEG images. See the [illustrated image guide](docs/image-guide.md) and try the [fictional sample](docs/assets/image-guide/sample-support-screenshot.png).
+Open the output and review it before attaching it to an AI chat or coding agent. The current image scanner uses printed English OCR with a Devanagari fallback covering Hindi, Marathi, Nepali, and Sanskrit for incomplete scans and likely Indian identity documents. Other scripts, faces, and QR codes still need manual review. See the [illustrated image guide](docs/image-guide.md) and try the [fictional sample](docs/assets/image-guide/sample-support-screenshot.png).
 
 ![PromptVeil extension preview with masks on a fictional screenshot](docs/assets/image-guide/review-masks.png)
 
 ## Set up coding-agent guards
 
-Install the PromptVeil 1.3.1 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
+Install the PromptVeil 1.3.2 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
 
 | Host | Installation option |
 | --- | --- |

@@ -84,7 +84,9 @@ export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolea
         resetReview();
         if (boxes.length) void prepareShare();
         status.textContent = documentKind
-          ? 'Possible sensitive document. Cover any remaining names, addresses, portraits, and codes before attaching or exporting.'
+          ? boxes.length
+            ? 'Possible sensitive document. OCR-matched text values are masked. Add masks over any portrait, QR/barcode, or other personal detail before exporting.'
+            : 'Possible sensitive document, but OCR found no text to mask. Add masks before exporting; automatic chat upload stays blocked.'
           : boxes.length
           ? (uncertain ? 'Review the suggested masks. Some text was hard to read.' : 'Review the masked image before sharing.')
           : 'No suggested masks. Add a mask to enable export.';

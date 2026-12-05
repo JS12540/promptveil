@@ -73,3 +73,5 @@ See [PS-037](../sessions/PS-037.md) for the six plugin hook contract checks and 
 See [PS-038](../sessions/PS-038.md) for the dark folder-list regression and representative English document fixtures.
 
 See [PS-039](../sessions/PS-039.md) for the fixed-pixel synthetic folder fixture and cross-platform regression checks.
+
+Devanagari synthetic identity-card OCR and regional field labels passed. Full local results: 97 unit tests (93 passed, 4 skipped), 79 security tests, typecheck, build, and release archive validation. Browser E2E was not run. [PS-042](../sessions/PS-042.md)

@@ -70,6 +70,7 @@ async function copyOcr(destination, browser = false) {
   const files = ['lib.js', 'tesseract-core.wasm', ...(browser ? ['tesseract-worker.js'] : [])];
   for (const file of files) await cp(join('node_modules/tesseract-wasm/dist', file), join(destination, file));
   await cp('packages/core/assets/eng.traineddata.gz', join(destination, 'eng.traineddata.gz'));
+  await cp('packages/core/assets/deva.traineddata.gz', join(destination, 'deva.traineddata.gz'));
   await cp('node_modules/tesseract-wasm/LICENSE.md', join(destination, 'tesseract-wasm-LICENSE.md'));
   await cp('LICENSE', join(destination, 'Apache-2.0.txt'));
   await cp('docs/ocr-notices.txt', join(destination, 'NOTICE.txt'));

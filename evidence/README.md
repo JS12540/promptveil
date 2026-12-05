@@ -59,3 +59,5 @@ For substantive work, create an issue, select model and effort, run Codex, revie
 [Automatic image reattachment verification](sessions/PS-034.md) records the PNG pixel checks and attachment blocking cases.
 
 [PromptVeil 1.2.0 release preparation](sessions/PS-035.md) records the example captures and local release checks.
+
+[Devanagari OCR and synthetic identity-card masking](sessions/PS-042.md) records the local script fallback, generated fixture results, artifact-size impact, and remaining fail-closed limits.

@@ -3,7 +3,9 @@ https://github.com/robertknight/tesseract-wasm
 Includes Tesseract OCR (Apache-2.0) and Leptonica (BSD-2-Clause).
 https://github.com/tesseract-ocr/tesseract
 https://github.com/DanBloomberg/leptonica
-English training data: Tesseract tessdata_fast (Apache-2.0).
+English and Devanagari-script training data: Tesseract tessdata_fast (Apache-2.0).
 https://github.com/tesseract-ocr/tessdata_fast/blob/main/eng.traineddata
 Upstream Git blob: bbef4675053b5b468cdb477053e28b1c698ba08e
 Uncompressed SHA-256: 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+https://github.com/tesseract-ocr/tessdata_fast/blob/main/script/Devanagari.traineddata
+Devanagari model downloaded 2026-12-05. Uncompressed SHA-256: 3bbb87c1de2a6a2ef0a97dc041e6eea2723a1c22d638f5e38157a5cd441c12b7

@@ -35,3 +35,5 @@ See [PS-030](../sessions/PS-030.md) for the image attachment controls and Androi
 See [PS-033](../sessions/PS-033.md) for the automatic browser attachment guard and agent image checks.
 
 See [PS-034](../sessions/PS-034.md) for automatically masked replacement attachments.
+
+Added a bundled Devanagari OCR fallback for local image scans and the CLI, with Hindi, Marathi, Nepali, Sanskrit, and English coverage. See [PS-042](../sessions/PS-042.md) for implementation and measured package sizes.

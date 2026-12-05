@@ -41,7 +41,7 @@ Test the unpacked extension on Chrome and Edge and record insertion versus copy 
 
 ## Image redaction checks
 
-The security suite checks OCR box mapping, pixel masks, uncertainty, and bounds. Packaged Chromium CI synthesizes light PNG and dark JPEG screenshots, runs offline web OCR and extension OCR, and runs the built terminal command against a generated fixture. It checks the sensitive regions, verifies that nearby refund text survives, and exercises unsupported input, manual masks, and exported PNGs. Release checks enforce the existing 3 MB extension and CLI archive budget.
+The security suite checks OCR box mapping, pixel masks, uncertainty, and bounds, including a synthetic Devanagari identity-card fixture. Packaged Chromium CI synthesizes light PNG and dark JPEG screenshots, runs offline web OCR and extension OCR, and runs the built terminal command against generated fixtures. It checks the sensitive regions, verifies that nearby refund text survives, and exercises unsupported input, manual masks, and exported PNGs. Release checks enforce a 12 MB extension and CLI archive budget.
 
 The packaged browser suite exercises regular and detached native pickers, paste, and drop with a fictional Aadhaar fixture and an ordinary sensitive screenshot. It checks that chat handlers receive only replacement files, with opaque masks over the fictional ID and email and the original refund region intact. Synthetic PAN, passport, licence, national ID, and bank-statement images, a mixed batch, and an image without readable text exercise denial. The suite also verifies toolbar side-panel configuration, pasting an image into the extension composer, and transferring only the reviewed PNG to the simulated chat.
 

@@ -49,9 +49,10 @@ export async function redactImageBytes(input: Buffer, expectedFormat?: 'png' | '
   }
 
   const model = readFile(new URL('../../packages/core/assets/eng.traineddata.gz', import.meta.url));
+  const devanagariModel = readFile(new URL('../../packages/core/assets/deva.traineddata.gz', import.meta.url));
   const wasm = readFile(new URL('./tesseract-core.wasm', import.meta.resolve('tesseract-wasm')));
-  const [modelBytes, wasmBinary] = await Promise.all([model, wasm]);
-  const engine = await createOCREngine({ wasmBinary });
+  const [modelBytes, devanagariModelBytes, wasmBinary] = await Promise.all([model, devanagariModel, wasm]);
+  let engine = await createOCREngine({ wasmBinary });
   try {
     engine.loadModel(gunzipSync(modelBytes));
     const data = new Uint8ClampedArray(image.data);
@@ -64,6 +65,27 @@ export async function redactImageBytes(input: Buffer, expectedFormat?: 'png' | '
         const revised = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height, true);
         scan = mergeOcrRetry(scan, revised, retry.scale);
       }
+    }
+    if ((scan.uncertain || scan.documentKind === 'identity') && image.width * image.height <= 6_000_000) {
+      engine.destroy();
+      engine = await createOCREngine({ wasmBinary });
+      engine.loadModel(gunzipSync(devanagariModelBytes));
+      engine.loadImage({ data, width: image.width, height: image.height, colorSpace: 'srgb' });
+      let hindi = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, image.width, image.height);
+      if (hindi.uncertain) {
+        const retry = prepareOcrRetry(data, image.width, image.height);
+        if (retry) {
+          engine.loadImage({ data: retry.data, width: retry.width, height: retry.height, colorSpace: 'srgb' });
+          const revised = imageMasks(engine.getTextBoxes('word'), layoutFlags.StartOfLine, retry.width, retry.height, true);
+          hindi = mergeOcrRetry(hindi, revised, retry.scale);
+        }
+      }
+      const boxes = [...scan.boxes];
+      for (const box of hindi.boxes) {
+        if (!boxes.some(existing => existing.left === box.left && existing.top === box.top &&
+            existing.right === box.right && existing.bottom === box.bottom)) boxes.push(box);
+      }
+      scan = { boxes, uncertain: scan.uncertain && hindi.uncertain, documentKind: scan.documentKind ?? hindi.documentKind };
     }
     const { boxes, uncertain, documentKind } = scan;
     applyImageMasks(image.data, image.width, boxes);

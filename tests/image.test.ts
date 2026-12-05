@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { guardCursorImages } from '../apps/cli/agents.ts';
+import { redactImageBytes } from '../apps/cli/image.ts';
 import { applyImageMasks, checkImageDimensions, imageFormat, imageMasks, looksLikeFinancialDocument,
   looksLikeIdentityDocument, mergeOcrRetry, prepareOcrRetry, type OcrWord } from '../packages/core/image.ts';
 
@@ -132,6 +135,19 @@ test('manual review suggests masks for unlabeled Aadhaar and spaced PAN fields',
   assert.equal(pan.documentKind, 'identity');
   assert.deepEqual(pan.boxes.map(box => [box.left, box.top]), [[0, 17], [22, 17], [47, 17]]);
   assert.deepEqual(scan([['Refund', '$48'], ['01/01/2000']]).boxes, []);
+});
+
+test('the synthetic dark folder tree produces a protected PNG with the same dimensions', async () => {
+  const bytes = await readFile(new URL('./fixtures/dark-folder-tree.png', import.meta.url));
+  const result = await redactImageBytes(bytes, 'png');
+  assert.equal(result.documentKind, undefined);
+  assert.equal(result.uncertain, false);
+  assert.ok(result.maskCount > 0);
+  const original = PNG.sync.read(bytes);
+  const protectedImage = PNG.sync.read(result.png);
+  assert.deepEqual([protectedImage.width, protectedImage.height], [original.width, original.height]);
+  const background = (20 * original.width + 500) * 4;
+  assert.deepEqual(protectedImage.data.subarray(background, background + 4), original.data.subarray(background, background + 4));
 });
 
 test('the Cursor prompt hook blocks ID and sensitive image paths before submission', async () => {

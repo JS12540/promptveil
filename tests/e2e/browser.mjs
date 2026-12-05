@@ -476,32 +476,16 @@ async function verifyNativeAttachments(context, extensionOrigin) {
     await blocked.waitFor({ timeout: 25_000 });
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     const checked = page.getByText('PromptVeil checked the attachment locally.');
-    const tree = await page.evaluate(() => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 585;
-      canvas.height = 552;
-      const ctx = canvas.getContext('2d');
-      const entries = ['Start Here', 'Interview Preparation', 'System Design', 'Coding Practice',
-        'Passport renewal checklist.pdf', 'Driving licence guide.pdf', 'Bank statement template.pdf',
-        'Evaluation Methods', 'Red Teaming Guide.pdf', 'Automation Guide.pdf', 'Reference Notes.pdf'];
-      ctx.font = '10px Arial';
-      for (let i = 0; i < 39; i++) {
-        const top = i * 14;
-        ctx.fillStyle = i % 2 ? '#292929' : '#222222';
-        ctx.fillRect(0, top, 585, 14);
-        ctx.fillStyle = '#449ac7';
-        ctx.fillRect(22, top + 4, 9, 7);
-        ctx.fillStyle = '#d0d0d0';
-        ctx.fillText(String(i + 1).padStart(2, '0') + ' — ' + entries[i % entries.length], 36, top + 10);
-      }
-      return canvas.toDataURL('image/png').split(',')[1];
+    // Fixed pixels keep the small-text OCR input independent of host fonts.
+    await picker.setInputFiles(resolve('tests/fixtures/dark-folder-tree.png'));
+    const treeStatus = page.getByRole('status').filter({
+      hasText: /^PromptVeil (?:masked|checked|blocked|could not)/,
     });
-    const treePath = join(temp, 'dark-folder-tree.png');
-    await writeFile(treePath, Buffer.from(tree, 'base64'));
-    await picker.setInputFiles(treePath);
-    await masked.waitFor({ timeout: 25_000 });
-    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(({ name }) => name)),
-      ['promptveil-protected.png', 'promptveil-protected.png']);
+    await treeStatus.waitFor({ timeout: 25_000 });
+    const treeOutcome = await treeStatus.innerText();
+    assert.match(treeOutcome, /^PromptVeil masked .+ and attached the protected image\.$/);
+    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(({ source, name }) => [source, name])),
+      [['input', 'promptveil-protected.png'], ['change', 'promptveil-protected.png']]);
     await picker.setInputFiles(cleanPath);
     await checked.waitFor({ timeout: 25_000 });
     await pasteImage(cleanPath);

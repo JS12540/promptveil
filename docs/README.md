@@ -1,6 +1,6 @@
 # PromptVeil documentation
 
-**The next step in AI safety.** PromptVeil makes privacy part of everyday AI use by scanning prompts on your device before you share them. Use the web composer on a phone or computer, install the browser extension, or protect prompts from the terminal and supported coding agents.
+**Protect sensitive data before you share it with AI.** PromptVeil makes privacy part of everyday AI use by scanning prompts on your device before you share them. Use the web composer on a phone or computer, install the browser extension, or protect prompts from the terminal and supported coding agents.
 
 ## Start here
 
@@ -9,7 +9,7 @@
 - [Installation](install.md) covers desktop browsers, mobile, terminal, and coding agents.
 - [Usage](usage.md) explains scanning, review, protected transfer, and local restoration.
 - [Command-line reference](cli.md) shows installation, PowerShell and POSIX commands, and exit codes.
-- [Coding-agent setup](agents.md) covers native hooks and the optional Codex relay.
+- [Coding-agent setup](agents.md) gives end-user GitHub and marketplace installs, terminal CLI setup, host-specific coverage, and the optional Codex relay. The installs do not require a source checkout.
 - [Troubleshooting](troubleshooting.md) collects fixes for common setup and usage problems.
 
 - [Protect an image](image-guide.md) walks through automatic attachment masking, the fictional ID block, and manual review.

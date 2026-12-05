@@ -192,7 +192,7 @@ async function buildRelease() {
     });
   }
   const plugins = join(output, 'agent-plugins');
-  for (const source of ['.claude-plugin', 'plugins', 'LICENSE', 'NOTICE']) {
+  for (const source of ['.claude-plugin', '.agents', '.cursor-plugin', 'plugins', 'gemini-extension.json', 'hooks', 'plugin.json', 'hooks.json', 'LICENSE', 'NOTICE']) {
     await cp(source, join(plugins, source), { recursive: true });
   }
   execFileSync(python, ['scripts/artifacts.py', 'pack', output, version], { stdio: 'inherit' });

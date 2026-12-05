@@ -1,97 +1,110 @@
 # Coding-agent setup
 
-PromptVeil 1.3.0 offers plugins and extensions that run the local prompt scanner through each host’s own hook system. You can also install a guard directly into the user configuration of Claude Code, Codex, Cursor, or Gemini CLI. Check the [compatibility matrix](compatibility.md) for verification status.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.1 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
-## Quick start
+## Install the local CLI once
 
-1. Install the [PromptVeil 1.3.0 CLI](cli.md#install-the-cli-package) and confirm `promptveil --help` works in the environment that launches your agent. Use macOS or Linux with a POSIX shell for these setups.
-2. Start from the PromptVeil 1.3.0 checkout, or extract `agent-plugins.zip` from the matching release and open a terminal at the extracted root. From source, `npm run build` creates the CLI tarball and plugin archive after the [pinned dependencies are installed](install.md#build-from-source).
-3. Pick one installation method for your agent. If you switch from a directly configured guard to a plugin, [remove the direct guard](#verify-and-remove-the-guard) first to avoid running two copies.
-4. Restart or reload the agent and [verify the hook with synthetic data](#verify-and-remove-the-guard).
+Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
-| Host | Install method | What the hook checks |
+```sh
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz
+promptveil --help
+```
+
+On Windows PowerShell, use `npm.cmd` if PowerShell blocks the npm script. The CLI works on Windows, macOS, and Linux. Native hook installation through `promptveil install` requires macOS or Linux with a POSIX shell. Agent plugin hooks can call the installed CLI on Windows when that host supports the plugin.
+
+## Choose one agent installation
+
+Restart the agent after installation, review the installed hook, and run the synthetic verification below. Don’t install both the marketplace plugin and direct native guard for the same host.
+
+| Host | End-user install route | Coverage |
 | --- | --- | --- |
-| [Claude Code](#claude-code-marketplace) | Claude Code marketplace | Submitted prompt text |
-| [Codex](#codex-local-marketplace) | Codex local marketplace | Submitted prompt text |
-| [Gemini CLI](#gemini-cli-extension) | Gemini CLI extension | Submitted prompt text |
-| [Cursor Agent Chat](#cursor-local-plugin) | Cursor local plugin | Submitted prompt text and exposed local image paths |
-| [Google Antigravity](#antigravity-plugin) | Antigravity local plugin | User text supplied to the pre-invocation hook |
-| [Grok Build](#grok-build-terminal-plugin) | Grok Build Terminal UI plugin | Submitted prompt text |
-| [Grok Bot](#grok-bot) | Local CLI or browser composer | Text and images you explicitly scan before sharing |
+| [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text |
+| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text |
+| [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text |
+| [Cursor Agent Chat](#cursor-agent-chat) | Import the GitHub marketplace in Customize | Submitted prompt text and exposed local image paths |
+| [Google Antigravity](#google-antigravity) | Install the GitHub plugin | User text provided to the pre-invocation hook |
+| [Grok Build Terminal UI](#grok-build-terminal-ui) | Import the GitHub repo in its marketplace | Submitted prompt text |
+| [Other hook-capable agents](#other-hook-capable-agents) | Use a native PromptVeil guard if supported | Text exposed by that host’s hook |
+| [Grok Bot](#grok-bot) | Scan in the PromptVeil composer or CLI before sharing | Text and images explicitly scanned by the user |
 
-## Claude Code marketplace
+## Claude Code
 
-Use Claude Code **2.1.295 or later** for the hook’s failure-blocking setting. In Claude Code opened from the checkout or extracted archive root, run:
+In Claude Code, add the public GitHub repository as a marketplace and install the plugin:
 
 ```text
-/plugin marketplace add .
+/plugin marketplace add JS12540/promptveil
 /plugin install promptveil@promptveil
 ```
 
-Confirm the installation in the plugin panel. Start a new session and check `UserPromptSubmit` under `/hooks`. After the marketplace files are published to GitHub, `/plugin marketplace add JS12540/promptveil` can register the same catalog remotely. Remove the plugin with `/plugin uninstall promptveil@promptveil`. [Claude Code marketplace guide](https://code.claude.com/docs/en/plugins/create-marketplace) · [Hook failure behavior](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)
+Use Claude Code 2.1.295 or later for the failure-blocking hook behavior. Start a new session and inspect `UserPromptSubmit` under `/hooks`. Remove it with `/plugin uninstall promptveil@promptveil`. [Claude Code marketplace guide](https://code.claude.com/docs/en/plugin-marketplaces) · [Hook failure behavior](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)
 
-## Codex local marketplace
+## Codex
 
-Run these commands from the checkout or extracted archive root:
+From the Codex CLI, register the public repository—no `./plugins/...` path or local folder is needed:
 
 ```sh
-codex plugin marketplace add ./plugins/codex-marketplace
+codex plugin marketplace add JS12540/promptveil
 codex plugin add promptveil@promptveil
+codex plugin list
 ```
 
-You can also register the source with the first command and install PromptVeil from that source in the Codex desktop Plugins directory. Open a new Codex session, review the hook in `/hooks`, and trust the exact definition after checking its command. Remove the plugin with `codex plugin remove promptveil@promptveil`. [Codex plugin packaging](https://developers.openai.com/plugins/build/plugins) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
+Restart Codex, inspect the hook under `/hooks`, and trust the displayed command after reviewing it. Remove the plugin with `codex plugin remove promptveil@promptveil`; remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
 
-## Gemini CLI extension
+## Gemini CLI
+
+The repository includes a root-level Gemini extension manifest, so install directly from GitHub:
 
 ```sh
-gemini extensions install ./plugins/gemini
+gemini extensions install https://github.com/JS12540/promptveil --ref main
 gemini extensions list
 ```
 
-Review the extension and its local hook command when Gemini CLI prompts. Restart the client and verify the `BeforeAgent` hook with the synthetic example below. Remove it with `gemini extensions uninstall promptveil`. [Gemini CLI extensions](https://geminicli.com/docs/extensions/reference/#hooks) · [BeforeAgent protocol](https://geminicli.com/docs/hooks/reference/#beforeagent)
+Restart Gemini CLI and verify the `BeforeAgent` hook with the synthetic prompt below. Update later with `gemini extensions update promptveil`; remove it with `gemini extensions uninstall promptveil`. [Gemini CLI install and update](https://geminicli.com/docs/extensions/reference/#manage-extensions) · [BeforeAgent protocol](https://geminicli.com/docs/hooks/reference/#beforeagent)
 
-## Cursor local plugin
+## Cursor Agent Chat
 
-1. Copy the `plugins/cursor` folder to `~/.cursor/plugins/local/promptveil`. Keep its hidden `.cursor-plugin` directory and `hooks` folder.
-2. Reload Cursor. Confirm the plugin is enabled in **Customize**, and check that your Cursor and organization settings permit local plugin imports and plugin hooks.
-3. Open local Agent Chat and verify the `beforeSubmitPrompt` hook with a synthetic prompt. Remove the local plugin folder to uninstall this copy, then reload Cursor.
+In Cursor’s **Customize → Plugins** marketplace view, choose **Add Marketplace → Import from GitHub** and enter:
 
-If local plugin imports are unavailable, try the [direct native guard](#install-a-native-guard) where user hooks are permitted. [Cursor local plugin instructions](https://docs.grok.com/build/agents-window/plugins#test-plugins-locally) · [Cursor hook contract](https://docs.grok.com/build/agents-window/hooks#beforesubmitprompt)
+```text
+JS12540/promptveil
+```
 
-## Antigravity plugin
+Install **PromptVeil** from the imported marketplace, reload Cursor, then verify `beforeSubmitPrompt` in local Agent Chat. The hook checks prompt text and image paths Cursor exposes. Remove the plugin from **Customize**. Cursor organization settings may restrict importing repositories or running plugin hooks. [Cursor marketplace import](https://docs.grok.com/build/agents-window/plugins#add-a-team-marketplace) · [Cursor hook contract](https://docs.grok.com/build/agents-window/hooks#beforesubmitprompt)
+
+## Google Antigravity
+
+Install the root-level plugin from its public GitHub repository:
 
 ```sh
-agy plugin validate ./plugins/antigravity
-agy plugin install ./plugins/antigravity
+agy plugin install https://github.com/JS12540/promptveil
 agy plugin list
 ```
 
-In the Antigravity CLI session, you can also run `/plugin install <local-path>` with the path to `plugins/antigravity`. Check the enabled `PreInvocation` hook and verify it with synthetic text. Remove the plugin with `agy plugin uninstall promptveil`. [Antigravity local installation](https://antigravity.google/docs/marketplace/#inline-plugin-commands) · [PreInvocation protocol](https://antigravity.google/docs/hooks/#preinvocation)
+In the Antigravity CLI, you can also run `/plugin install https://github.com/JS12540/promptveil`. Verify the enabled `PreInvocation` hook and test it with synthetic text. Remove it with `agy plugin uninstall promptveil`. [Antigravity GitHub and plugin installation](https://antigravity.google/docs/cli/plugins/) · [PreInvocation protocol](https://antigravity.google/docs/hooks/#preinvocation)
 
-## Grok Build Terminal plugin
+## Grok Build Terminal UI
+
+Grok Build’s terminal UI reads Claude Code marketplace packages. Register PromptVeil’s public repository in Grok Build’s Marketplace manager, install **PromptVeil**, and verify the `UserPromptSubmit` hook in `/hooks`. In the Agents Window, import `JS12540/promptveil` under **Dashboard → Plugins & MCPs → New marketplace → Import from a repository**, then install the plugin in **Customize**. The TUI plugin hook checks submitted text. [Grok Build marketplace and Claude compatibility](https://docs.grok.com/build/features/skills-plugins-marketplaces)
+
+## Other hook-capable agents
+
+PromptVeil cannot automatically cover every coding agent: a host must expose a supported prompt hook and pass the submitted text to it. For an agent that accepts a configurable OpenAI Responses API endpoint, the optional [Codex relay](#optional-codex-relay) can protect supported text and inline PNG/JPEG requests. For other hook formats or provider protocols, check the [compatibility matrix](compatibility.md) and the host’s current hook documentation before relying on coverage.
+
+## Terminal CLI
+
+The CLI is useful even without a supported agent hook. It reads text explicitly supplied on stdin or from a file and reports or masks supported findings locally:
 
 ```sh
-grok plugin install ./plugins/grok-build --trust
-grok plugin enable promptveil
-grok plugin list
+printf '%s\n' 'Draft a reply for customer ID 48372651 and maya.patel@example.com.' | promptveil protect
+promptveil scan --file ./prompt.txt --json
 ```
 
-Review the plugin’s hook and command before using `--trust`. Open a fresh Terminal UI session, check `/hooks`, and verify `UserPromptSubmit` with synthetic text. Remove it with `grok plugin uninstall promptveil`. [Grok Build plugin commands](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md) · [Terminal hook contract](https://docs.grok.com/build/features/hooks)
-
-## Grok Bot
-
-Scan text or images in the [local browser composer](image-guide.md), or run text through `promptveil protect --strict`. Review the result, then share the protected text or PNG in Grok Bot. Grok Bot’s enterprise inference hooks require a public HTTPS receiver, which is outside PromptVeil’s local processing model. [Grok Bot inference hook requirements](https://docs.grok.com/grok-bot/inference-hooks#endpoint-requirements)
+On Windows PowerShell, use a quoted string piped to `promptveil protect`. For image files, `promptveil protect-image --file ./input.jpg --out ./protected.png` writes a reviewed PNG before you attach it. CLI scanning is explicit; it does not silently intercept arbitrary terminal commands. See the [command-line reference](cli.md).
 
 ## Install a native guard
 
-[Install the CLI](cli.md#install-the-cli-package) first. Preview and inspect the proposed change before applying it. Use the agent name from the following table in each command.
-
-| Agent | Name | Where to verify |
-| --- | --- | --- |
-| Claude Code | claude-code | Restart and review the UserPromptSubmit guard under /hooks. |
-| Codex | codex | Restart and review and trust the PromptVeil entry under /hooks. |
-| Cursor Agent Chat | cursor | Check the local Agent Chat configuration and run a synthetic prompt. |
-| Gemini CLI | gemini | Restart and verify the BeforeAgent hook with a synthetic prompt. |
+For Claude Code, Codex, Cursor, or Gemini CLI, the native installer can add a hook to your user configuration while preserving existing hooks. It requires macOS or Linux with a POSIX shell. Preview before applying:
 
 ```sh
 promptveil install claude-code
@@ -99,20 +112,23 @@ promptveil install claude-code --apply
 promptveil doctor claude-code
 ```
 
-## Verify and remove the guard
+| Agent | Name | Where to verify |
+| --- | --- | --- |
+| Claude Code | `claude-code` | Restart; review `UserPromptSubmit` under `/hooks`. |
+| Codex | `codex` | Restart; review and trust the PromptVeil entry under `/hooks`. |
+| Cursor Agent Chat | `cursor` | Check the local Agent Chat configuration and run a synthetic prompt. |
+| Gemini CLI | `gemini` | Restart; verify the `BeforeAgent` hook with a synthetic prompt. |
 
-Send an ordinary synthetic prompt first, then use the fictional [customer-support example](quick-start.md#scan-your-first-prompt). The guard should stop the flagged submission. Run the prompt through the CLI and resubmit the protected text. Hook execution, trust, and failure behavior depend on the host. Verify the guard in the agent session you plan to use.
+## Verify and remove
 
-For a directly configured guard, run `promptveil uninstall claude-code --apply` with your actual agent name. For a plugin or extension, use its removal command above.
+Send an ordinary synthetic prompt first, then try the fictional [customer-support example](quick-start.md#scan-your-first-prompt). The guard should stop the flagged submission. Protect the prompt with the CLI and submit the protected text. Hook execution, trust, and failure behavior depend on the host, so verify in the agent session you plan to use.
+
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz` after a newer release is published.
 
 ## Optional Codex relay
 
 The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. A possible identity document blocks the whole request, including when the photo came from a tool result. Native prompt hooks still check prompt text. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
 
-The Cursor `beforeSubmitPrompt` integration scans local image paths provided in the `attachments` field and stops the prompt if it finds supported PII or cannot verify an image. For an existing managed hook, run `promptveil install cursor --apply` again to update its scan timeout. Image paths omitted by Cursor and later tool reads are outside this hook's coverage. [Cursor hook reference](https://cursor.com/docs/hooks#beforesubmitprompt)
+## Grok Bot
 
-## Other coding agents
-
-A client that supports a configurable **OpenAI Responses API** endpoint can use the same automatic protection path if it sends inline PNG or JPEG data. Point that client at the loopback relay using base URL `http://127.0.0.1:8787/v1` and the relay token. The relay holds the upstream OpenAI API key separately. Verify the client and attachment flow with fictional data before relying on it.
-
-The relay handles OpenAI Responses requests. Other endpoints and provider protocols need their own integration. Native hooks can only inspect the data each client exposes, and a client may send attachments outside its prompt hook. Use the protected image from the browser composer with any client that accepts PNG attachments.
+Scan text or images in the [local browser composer](image-guide.md), or run text through `promptveil protect --strict`. Review the result, then share the protected text or PNG in Grok Bot. Grok Bot’s enterprise inference hooks require a public HTTPS receiver, which is outside PromptVeil’s local processing model. [Grok Bot inference hook requirements](https://docs.grok.com/grok-bot/inference-hooks#endpoint-requirements)

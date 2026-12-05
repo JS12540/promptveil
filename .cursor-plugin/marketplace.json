@@ -1,0 +1,12 @@
+{
+  "name": "promptveil",
+  "owner": { "name": "PromptVeil" },
+  "metadata": { "description": "On-device prompt protection for supported AI coding agents." },
+  "plugins": [
+    {
+      "name": "promptveil",
+      "source": "plugins/cursor",
+      "description": "Check prompts and exposed local image attachments before submission in Cursor Agent Chat."
+    }
+  ]
+}

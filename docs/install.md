@@ -50,14 +50,16 @@ If the offline message is missing, open the app once online and allow the offlin
 
 ## Terminal
 
-Install the release tarball or its local equivalent.
+Install the CLI directly from the tagged GitHub release. No repository checkout or release-folder extraction is required. This versioned URL works after v1.3.1 is published.
 
 ```sh
-npm install -g ./dist/cli/promptveil-1.3.0.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 promptveil scan --file ./sample.txt --json
 ```
+
+On Windows PowerShell, use `npm.cmd` if needed. To update, install the tarball URL for the newer tagged release. For local development, use the build-from-source steps above instead.
 
 On PowerShell, pipe a quoted synthetic prompt directly into `promptveil protect`. If the shell cannot find the command, check that npm's global executable directory is on `PATH`. To uninstall, first remove any installed hooks, then run `npm uninstall -g promptveil`.
 

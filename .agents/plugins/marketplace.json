@@ -1,0 +1,11 @@
+{
+  "name": "promptveil",
+  "plugins": [
+    {
+      "name": "promptveil",
+      "source": { "source": "local", "path": "./plugins/codex-marketplace/promptveil" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

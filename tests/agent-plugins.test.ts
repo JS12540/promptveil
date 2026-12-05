@@ -20,20 +20,37 @@ function read(file: string) {
 
 const claude = read('.claude-plugin/marketplace.json').plugins[0];
 const codex = read('plugins/codex-marketplace/.agents/plugins/marketplace.json').plugins[0];
+const publicCodex = read('.agents/plugins/marketplace.json').plugins[0];
+const publicCursor = read('.cursor-plugin/marketplace.json').plugins[0];
 const fixtures = [
   { agent: 'claude-code', hook: read(claude.source + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
     envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
   { agent: 'codex', hook: read('plugins/codex-marketplace/' + codex.source.path + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
     envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block', fallback: true },
-  { agent: 'gemini', hook: read('plugins/gemini/hooks/hooks.json').hooks.BeforeAgent[0].hooks[0],
+  { agent: 'gemini', hook: read('hooks/hooks.json').hooks.BeforeAgent[0].hooks[0],
     envelope: { hook_event_name: 'BeforeAgent' }, denyKey: 'decision', deny: 'deny', fallback: true },
   { agent: 'cursor', hook: read('plugins/cursor/hooks/hooks.json').hooks.beforeSubmitPrompt[0],
     envelope: { attachments: [] }, denyKey: 'continue', deny: false },
-  { agent: 'antigravity', hook: read('plugins/antigravity/hooks.json')['promptveil-prompt-guard'].PreInvocation[0],
+  { agent: 'antigravity', hook: read('hooks.json')['promptveil-prompt-guard'].PreInvocation[0],
     envelope: { hookEventName: 'PreInvocation' }, denyKey: 'terminationBehavior', deny: 'terminate', fallback: true },
   { agent: 'grok-build', hook: read('plugins/grok-build/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
     envelope: { hookEventName: 'user_prompt_submit', hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
 ];
+
+test('public GitHub marketplace entry points resolve packaged host manifests', () => {
+  assert.equal(publicCodex.name, 'promptveil');
+  assert.equal(publicCodex.source.source, 'local');
+  assert.equal(publicCodex.source.path, './plugins/codex-marketplace/promptveil');
+  assert.equal(read('.agents/plugins/marketplace.json').name, 'promptveil');
+  assert.equal(read('.cursor-plugin/marketplace.json').name, 'promptveil');
+  assert.equal(publicCursor.source, 'plugins/cursor');
+  assert.equal(read('gemini-extension.json').name, 'promptveil');
+  assert.equal(read('gemini-extension.json').version, read('plugins/gemini/gemini-extension.json').version);
+  assert.deepEqual(read('hooks/hooks.json'), read('plugins/gemini/hooks/hooks.json'));
+  assert.equal(read('plugin.json').name, 'promptveil');
+  assert.equal(read('plugin.json').version, read('plugins/antigravity/plugin.json').version);
+  assert.deepEqual(read('hooks.json'), read('plugins/antigravity/hooks.json'));
+});
 
 test('plugin hook contracts keep sensitive prompt text out of returned values', () => {
   const sensitive = 'Customer ID: 48372651';

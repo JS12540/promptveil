@@ -1,0 +1,14 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "promptveil",
+  "displayName": "PromptVeil",
+  "version": "1.3.1",
+  "description": "Check Antigravity prompt text locally before model invocation.",
+  "author": { "name": "PromptVeil", "url": "https://promptveil.vercel.app/" },
+  "homepage": "https://promptveil.vercel.app/",
+  "repository": "https://github.com/JS12540/promptveil",
+  "license": "Apache-2.0",
+  "suggestedPrompts": [
+    "Check this synthetic prompt with PromptVeil before continuing: Customer ID 48372651, email maya.patel@example.com."
+  ]
+}

@@ -34,6 +34,8 @@ for (const file of [
   'plugins/cursor/.cursor-plugin/plugin.json',
   'plugins/antigravity/plugin.json',
   'plugins/grok-build/plugin.json',
+  'gemini-extension.json',
+  'plugin.json',
 ]) {
   const manifest = JSON.parse(await readFile(pluginRoot + file, 'utf8'));
   assert.equal(manifest.name, 'promptveil');
@@ -41,11 +43,17 @@ for (const file of [
 }
 for (const file of [
   '.claude-plugin/marketplace.json',
+  '.agents/plugins/marketplace.json',
+  '.cursor-plugin/marketplace.json',
   'plugins/codex-marketplace/.agents/plugins/marketplace.json',
 ]) {
   const catalog = JSON.parse(await readFile(pluginRoot + file, 'utf8'));
   assert.equal(catalog.plugins[0].name, 'promptveil');
 }
+assert.deepEqual(JSON.parse(await readFile(pluginRoot + 'hooks/hooks.json', 'utf8')),
+  JSON.parse(await readFile(pluginRoot + 'plugins/gemini/hooks/hooks.json', 'utf8')));
+assert.deepEqual(JSON.parse(await readFile(pluginRoot + 'hooks.json', 'utf8')),
+  JSON.parse(await readFile(pluginRoot + 'plugins/antigravity/hooks.json', 'utf8')));
 assert.ok(chatOrigins.every(origin => /^https:\/\/[a-z0-9.-]+$/.test(origin)));
 assert.deepEqual(manifest.host_permissions, [...new Set(chatOrigins)].map(origin => origin + '/*'));
 assert.equal(manifest.optional_host_permissions, undefined);

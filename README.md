@@ -1,6 +1,6 @@
 # PromptVeil
 
-**The next step in AI safety.**
+**Protect sensitive data before you share it with AI.**
 
 PromptVeil helps protect prompts and screenshots before you share them with AI. It scans on your device, masks supported personal details, and redacts or blocks detected credentials. Use the Chromium extension in a supported chat, open the offline web app on your phone or computer, or set up protection for your terminal and supported coding agents.
 
@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.3.0 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.3.1 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -184,14 +184,16 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 
 ## Install the CLI
 
-Use the tarball from a tagged release or generate it with `npm run build`. Python 3 is used during release packaging. The installed CLI runs on Node.js.
+Install the CLI directly from the tagged GitHub release. End users do not need a source checkout or release folder. The versioned release URL becomes available once the tag is published. For a local development build, use `npm run build` from the repository root.
 
 ```bash
-npm install -g ./dist/cli/promptveil-1.3.0.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.1/promptveil-1.3.1.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
 ```
+
+On Windows PowerShell, use `npm.cmd` if PowerShell blocks the npm script. To update PromptVeil, use the tarball URL for the newer tagged release.
 
 `protect` writes approved text to stdout. `scan --json` reports the status and findings without matched values. `scan --file PATH --json` reads a local file. Exit codes are `0` for success, `2` for a block or required review, and `3` for a processing failure. Run from source with `node apps/cli/index.ts protect`. On Windows, pipe synthetic text with PowerShell. Uninstall any configured hooks first, then run `npm uninstall -g promptveil`.
 
@@ -221,16 +223,16 @@ Open the output and review it before attaching it to an AI chat or coding agent.
 
 ## Set up coding-agent guards
 
-Install the PromptVeil 1.3.0 CLI first and run `promptveil --help` in the environment that launches your agent. Use macOS or Linux with a POSIX shell. Start from the matching source checkout or extract `agent-plugins.zip` from the release.
+Install the PromptVeil 1.3.1 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
 
 | Host | Installation option |
 | --- | --- |
-| Claude Code | [Add the PromptVeil marketplace and install using `/plugin`](docs/agents.md#claude-code-marketplace) |
-| Codex | [Register the local marketplace, install, and trust the hook](docs/agents.md#codex-local-marketplace) |
-| Gemini CLI | [Install the Gemini CLI extension](docs/agents.md#gemini-cli-extension) |
-| Cursor Agent Chat | [Load the local Cursor plugin](docs/agents.md#cursor-local-plugin) |
-| Google Antigravity | [Install the local Antigravity plugin](docs/agents.md#antigravity-plugin) |
-| Grok Build Terminal UI | [Install the Grok Build terminal plugin](docs/agents.md#grok-build-terminal-plugin) |
+| Claude Code | [Add the GitHub marketplace and install with `/plugin`](docs/agents.md#claude-code) |
+| Codex | [Add the GitHub marketplace, install, and trust the hook](docs/agents.md#codex) |
+| Gemini CLI | [Install the extension from GitHub](docs/agents.md#gemini-cli) |
+| Cursor Agent Chat | [Import the GitHub marketplace in Customize](docs/agents.md#cursor-agent-chat) |
+| Google Antigravity | [Install the plugin from GitHub](docs/agents.md#google-antigravity) |
+| Grok Build Terminal UI | [Import the GitHub repo in its marketplace](docs/agents.md#grok-build-terminal-ui) |
 | Grok Bot | [Protect text and images locally before sharing](docs/agents.md#grok-bot) |
 
 Use one hook installation method per host. The following direct installer remains available for Claude Code, Codex, Cursor, and Gemini CLI. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed command. Confirm behavior in the agent with a synthetic prompt after installation.

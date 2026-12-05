@@ -68,7 +68,7 @@ jobs:
       - name: Stage release assets
         run: |
           mkdir release-assets
-          cp dist/extension.zip dist/site.zip dist/cli/*.tgz dist/SHA256SUMS docs/compatibility.md LICENSE NOTICE release-assets/
+          cp dist/extension.zip dist/site.zip dist/agent-plugins.zip dist/cli/*.tgz dist/SHA256SUMS docs/compatibility.md LICENSE NOTICE release-assets/
           npm run --silent eval > release-assets/evaluation.json
           (cd release-assets && sha256sum --check --strict SHA256SUMS)
       - name: Attest release archives
@@ -116,7 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for archive in extension.zip site.zip promptveil-*.tgz; do
+          for archive in extension.zip site.zip agent-plugins.zip promptveil-*.tgz; do
             gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"

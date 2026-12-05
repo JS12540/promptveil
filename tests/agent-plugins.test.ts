@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('../apps/cli/index.ts', import.meta.url));
+const windows = process.platform === 'win32';
+const shell = windows ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/sh';
+const posix = (path: string) => windows
+  ? path.replaceAll('\\', '/').replace(/^([A-Za-z]):\//, (_, drive: string) => '/' + drive.toLowerCase() + '/')
+  : path;
+const quote = (value: string) => "'" + posix(value).replaceAll("'", "'\\''") + "'";
+
+function read(file: string) {
+  return JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
+}
+
+const claude = read('.claude-plugin/marketplace.json').plugins[0];
+const codex = read('plugins/codex-marketplace/.agents/plugins/marketplace.json').plugins[0];
+const fixtures = [
+  { agent: 'claude-code', hook: read(claude.source + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
+    envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
+  { agent: 'codex', hook: read('plugins/codex-marketplace/' + codex.source.path + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
+    envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block', fallback: true },
+  { agent: 'gemini', hook: read('plugins/gemini/hooks/hooks.json').hooks.BeforeAgent[0].hooks[0],
+    envelope: { hook_event_name: 'BeforeAgent' }, denyKey: 'decision', deny: 'deny', fallback: true },
+  { agent: 'cursor', hook: read('plugins/cursor/hooks/hooks.json').hooks.beforeSubmitPrompt[0],
+    envelope: { attachments: [] }, denyKey: 'continue', deny: false },
+  { agent: 'antigravity', hook: read('plugins/antigravity/hooks.json')['promptveil-prompt-guard'].PreInvocation[0],
+    envelope: { hookEventName: 'PreInvocation' }, denyKey: 'terminationBehavior', deny: 'terminate', fallback: true },
+  { agent: 'grok-build', hook: read('plugins/grok-build/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
+    envelope: { hookEventName: 'user_prompt_submit', hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
+];
+
+test('plugin hook contracts keep sensitive prompt text out of returned values', () => {
+  const sensitive = 'Customer ID: 48372651';
+  for (const { agent, hook, envelope, denyKey, deny } of fixtures) {
+    assert.ok(hook.command.startsWith('promptveil hook ' + agent));
+    const field = agent === 'antigravity' ? 'lastUserInput' : 'prompt';
+    for (const [input, expected] of [
+      [JSON.stringify({ ...envelope, [field]: 'Outline the text fixture.' }), agent === 'cursor' ? true : undefined],
+      [JSON.stringify({ ...envelope, [field]: sensitive }), deny],
+      ['{', deny],
+    ] as const) {
+      const result = spawnSync(process.execPath, [cli, 'hook', agent], {
+        input, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' },
+      });
+      assert.equal(result.status, 0, agent);
+      assert.equal(JSON.parse(result.stdout)[denyKey], expected, agent);
+      assert.doesNotMatch(result.stdout + result.stderr, /48372651/);
+    }
+  }
+});
+
+test('packaged shell commands run the local CLI and produce host-specific error decisions', { skip: !existsSync(shell) }, t => {
+  const bin = mkdtempSync(join(tmpdir(), 'promptveil-plugin-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
+  for (const { agent, hook, envelope, denyKey, deny, fallback } of fixtures) {
+    const input = JSON.stringify({ ...envelope, [agent === 'antigravity' ? 'lastUserInput' : 'prompt']: 'Customer ID: 48372651' });
+    const run = (path: string) => spawnSync(shell, ['-c', `export PATH=${path}; ${hook.command}`], {
+      input, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' },
+    });
+    const result = run(quote(bin) + ':/usr/bin:/bin');
+    assert.equal(result.status, 0, agent);
+    assert.equal(JSON.parse(result.stdout)[denyKey], deny, agent);
+    if (fallback) {
+      const missing = run(quote(join(bin, 'missing')));
+      assert.equal(missing.status, 0, agent);
+      assert.equal(JSON.parse(missing.stdout)[denyKey], deny, agent);
+    } else {
+      assert.ok(hook.failClosed || hook.onFailure === 'block', agent);
+    }
+  }
+});

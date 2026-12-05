@@ -2,11 +2,11 @@
 
 1. Require passing fixture, browser, agent, evaluation, packaging, and security checks on the release commit. Review the [compatibility matrix](compatibility.md) and [submission checklist](../evidence/submission-checklist.md).
 2. Complete the physical-device mobile checks, desktop browser and provider-site checks, native agent checks, and live Codex relay acceptance using synthetic inputs.
-3. Publish from the protected version tag. Attach the extension ZIP, CLI tarball, static site ZIP, SHA-256 sums, attribution, compatibility, and evaluation results to GitHub Releases. The workflow attests the archives and verifies that the attestations match this repository, workflow, tag, and source commit before publication.
+3. Publish from the protected version tag. Attach the extension ZIP, CLI tarball, agent-plugin ZIP, static site ZIP, SHA-256 sums, attribution, compatibility, and evaluation results to GitHub Releases. The workflow attests the archives and verifies that the attestations match this repository, workflow, tag, and source commit before publication.
 4. Deploy the site artifact with GitHub Pages and publish the PWA and demo links in release notes. Load the site, release, and evidence URLs signed out and validate the install links.
 5. Keep the previous passing tagged artifact available. To roll back, deploy that artifact again and document the affected release and follow-up.
 
-Run the packaging verification locally before pushing a release tag. Set the GitHub Pages build source to GitHub Actions. Protect version tags and configure the `release` and `github-pages` environments with allowed refs and approvers. Dispatch the workflow with `gh workflow run release.yml --ref v1.2.0 -f manual_checks_complete=true`. The workflow checks that the tag points to work on `main`, runs reusable CI, then publishes and deploys. Keep provider credentials out of fork CI, artifact paths, mock requests, and challenge records. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+Run the packaging verification locally before pushing a release tag. Set the GitHub Pages build source to GitHub Actions. Protect version tags and configure the `release` and `github-pages` environments with allowed refs and approvers. Dispatch the workflow with `gh workflow run release.yml --ref v1.3.0 -f manual_checks_complete=true`. The workflow checks that the tag points to work on `main`, runs reusable CI, then publishes and deploys. Keep provider credentials out of fork CI, artifact paths, mock requests, and challenge records. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
 
 ## Repository setup
 
@@ -27,7 +27,7 @@ gh attestation verify extension.zip --repo "$release_repo" \
   --source-ref "refs/tags/$release_tag"
 ```
 
-Repeat the attestation check for the site ZIP and CLI tarball. [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
+Repeat the attestation check for the site ZIP, agent-plugin ZIP, and CLI tarball. [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
 
 ## Vercel website deployment
 
@@ -35,11 +35,11 @@ Import the repository with its root as the project directory and select Node.js 
 
 ## Update Chrome and test Brave
 
-1. Set the release version in the root and workspace package manifests and in `apps/extension/manifest.json`. The 1.2.0 checkout already has these values set.
+1. Set the release version in the root and workspace package manifests and in `apps/extension/manifest.json`. The 1.3.0 checkout already has these values set.
 2. Build and verify the candidate. Run `npm run build` and `npm run release:check`. The Chrome upload is `dist/extension.zip`.
-3. Open the existing PromptVeil item in the [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole). Open **Package**, select **Upload new package**, and upload the entire ZIP. Confirm **1.2.0** appears on the draft.
+3. Open the existing PromptVeil item in the [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole). Open **Package**, select **Upload new package**, and upload the entire ZIP. Confirm **1.3.0** appears on the draft.
 4. Update **Store listing** with the image feature and the [actual extension screenshot](assets/image-guide/review-masks.png). Under **Privacy**, review the image-processing disclosure and verify that the public policy URL shows the updated text. Explain the offscreen permission as running the bundled OCR worker locally for chat attachments. Add the [automatic masking and blocking demo](image-guide.md#see-automatic-masking-and-blocking) under **Test instructions**.
-5. Save the draft and select **Submit for Review**. After approval and publication, verify version 1.2.0 on the existing listing and test a clean installation or update. [Chrome update guide](https://developer.chrome.com/docs/webstore/update/)
+5. Save the draft and select **Submit for Review**. After approval and publication, verify version 1.3.0 on the existing listing and test a clean installation or update. [Chrome update guide](https://developer.chrome.com/docs/webstore/update/)
 6. In desktop Brave, open that same Chrome Web Store listing and select **Add to Brave**. In `brave://extensions/`, confirm the version and test **Attach image**, masked image export, and the chat text guard before claiming Brave compatibility. [Brave installation guide](https://brave.com/learn/using-chrome-extensions-in-brave/)
 
 ## Browser stores

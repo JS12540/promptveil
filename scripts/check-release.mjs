@@ -7,6 +7,7 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const files = new Map([
   ['extension.zip', 'dist/extension.zip'],
   ['site.zip', 'dist/site.zip'],
+  ['agent-plugins.zip', 'dist/agent-plugins.zip'],
   [`promptveil-${version}.tgz`, `dist/cli/promptveil-${version}.tgz`],
 ]);
 const hashes = (await readFile('dist/SHA256SUMS', 'utf8')).trimEnd().split('\n');
@@ -25,6 +26,26 @@ const manifest = JSON.parse(await readFile('dist/extension/manifest.json', 'utf8
 assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'offscreen', 'scripting', 'sidePanel']);
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.version, version);
+const pluginRoot = 'dist/agent-plugins/';
+for (const file of [
+  'plugins/claude-code/.claude-plugin/plugin.json',
+  'plugins/codex-marketplace/promptveil/plugin.json',
+  'plugins/gemini/gemini-extension.json',
+  'plugins/cursor/.cursor-plugin/plugin.json',
+  'plugins/antigravity/plugin.json',
+  'plugins/grok-build/plugin.json',
+]) {
+  const manifest = JSON.parse(await readFile(pluginRoot + file, 'utf8'));
+  assert.equal(manifest.name, 'promptveil');
+  assert.equal(manifest.version, version);
+}
+for (const file of [
+  '.claude-plugin/marketplace.json',
+  'plugins/codex-marketplace/.agents/plugins/marketplace.json',
+]) {
+  const catalog = JSON.parse(await readFile(pluginRoot + file, 'utf8'));
+  assert.equal(catalog.plugins[0].name, 'promptveil');
+}
 assert.ok(chatOrigins.every(origin => /^https:\/\/[a-z0-9.-]+$/.test(origin)));
 assert.deepEqual(manifest.host_permissions, [...new Set(chatOrigins)].map(origin => origin + '/*'));
 assert.equal(manifest.optional_host_permissions, undefined);
@@ -32,12 +53,16 @@ assert.equal(manifest.optional_permissions, undefined);
 assert.equal(manifest.externally_connectable, undefined);
 assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'");
 for (const script of manifest.content_scripts) assert.deepEqual(script.matches, manifest.host_permissions);
-assert.equal(manifest.content_scripts.length, 1);
+assert.equal(manifest.content_scripts.length, 2);
 const paste = manifest.content_scripts.find(script => script.js.includes('apps/extension/paste.js'));
 assert.equal(paste?.run_at, 'document_start');
 assert.equal(paste?.world, 'ISOLATED');
+const picker = manifest.content_scripts.find(script => script.js.includes('apps/extension/file-picker.js'));
+assert.equal(picker?.run_at, 'document_start');
+assert.equal(picker?.world, 'MAIN');
 assert.equal(manifest.web_accessible_resources, undefined);
-for (const file of [manifest.action.default_popup, manifest.side_panel.default_path, manifest.background.service_worker,
+assert.equal(manifest.action.default_popup, undefined);
+for (const file of [manifest.side_panel.default_path, manifest.background.service_worker,
   'attachment-scan.html', 'apps/extension/attachment-scan.js', 'diagnostics.html', 'assets/diagnostics.css',
   'apps/extension/diagnostics-page.js', ...manifest.content_scripts.flatMap(script => script.js)]) {
   assert.ok((await stat(`dist/extension/${file}`)).isFile());

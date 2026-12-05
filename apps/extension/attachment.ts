@@ -1,6 +1,17 @@
 import { protect } from '../../packages/core/index.ts';
 
 const attachmentLimit = 12 * 1024 * 1024;
+const pngPrefix = 'data:image/png;base64,';
+
+export function protectedImageFile(png: string, masked: boolean) {
+  if (!png.startsWith(pngPrefix) || png.length > pngPrefix.length + attachmentLimit / 3 * 4) {
+    throw new Error('Invalid protected PNG');
+  }
+  const binary = atob(png.slice(pngPrefix.length));
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const name = masked ? 'promptveil-protected.png' : 'promptveil-checked.png';
+  return new File([bytes], name, { type: 'image/png' });
+}
 
 export function mountAttachmentGuard(
   scan: (data: string) => Promise<unknown>,
@@ -8,9 +19,7 @@ export function mountAttachmentGuard(
 ) {
   let pending = false;
 
-  function hold(event: Event, files: File[], replay: (transfer: DataTransfer) => void) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
+  function scanAndReplay(files: File[], replay: (transfer: DataTransfer) => void) {
     if (pending) {
       notify('PromptVeil is checking another attachment. Nothing from this attempt was uploaded.');
       return;
@@ -22,7 +31,7 @@ export function mountAttachmentGuard(
     pending = true;
     const originPage = location.href;
     notify('PromptVeil is checking your attachment locally…');
-    void (async () => {
+    return (async () => {
       const transfer = new DataTransfer();
       let masked = false;
       for (const file of files) {
@@ -34,20 +43,16 @@ export function mountAttachmentGuard(
         });
         const result = await scan(data);
         if (result === 'identity' || result === 'financial') {
-          notify(result === 'identity' ? 'PromptVeil blocked a possible identity document.' :
-            'PromptVeil blocked a possible financial document.');
+          const kind = result === 'identity' ? 'identity' : 'financial';
+          notify(`PromptVeil blocked a possible ${kind} document. Open the side panel to mask, review, and attach a protected copy.`);
           return;
         }
-        const pngPrefix = 'data:image/png;base64,';
         if (!result || typeof result !== 'object' || !('png' in result) || !('masked' in result) ||
             typeof result.png !== 'string' || !result.png.startsWith(pngPrefix) || typeof result.masked !== 'boolean') {
           notify('PromptVeil blocked an attachment it could not verify. Use a readable PNG or JPEG.');
           return;
         }
-        const binary = atob(result.png.slice(pngPrefix.length));
-        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-        const name = result.masked ? 'promptveil-protected.png' : 'promptveil-checked.png';
-        transfer.items.add(new File([bytes], name, { type: 'image/png' }));
+        transfer.items.add(protectedImageFile(result.png, result.masked));
         masked ||= result.masked;
       }
       if (location.href !== originPage) throw new Error('The chat changed before scan completion');
@@ -58,18 +63,32 @@ export function mountAttachmentGuard(
       .finally(() => { pending = false; });
   }
 
+  function hold(event: Event, files: File[], replay: (transfer: DataTransfer) => void) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return scanAndReplay(files, replay);
+  }
+
+  function replayPicker(input: HTMLInputElement, transfer: DataTransfer) {
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   for (const type of ['input', 'change']) {
     window.addEventListener(type, event => {
       const input = event.composedPath()[0];
       if (!event.isTrusted || !(input instanceof HTMLInputElement) || input.type !== 'file' || !input.files?.length) return;
       const files = [...input.files];
       input.value = '';
-      hold(event, files, transfer => {
+      const finish = () => input.dispatchEvent(new Event('promptveil:picker-finished'));
+      const scan = hold(event, files, transfer => {
         if (!input.isConnected) throw new Error('Attachment input is gone');
-        input.files = transfer.files;
-        input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
+        finish();
+        replayPicker(input, transfer);
       });
+      if (scan) void scan.finally(finish);
+      else finish();
     }, { capture: true });
   }
 

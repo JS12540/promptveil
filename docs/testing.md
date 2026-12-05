@@ -24,6 +24,8 @@ For npm, use `npm test`, `npm run test:security`, `npm run build`, `npm run eval
 
 Run both installed agent clients against isolated synthetic settings with `node tests/e2e/native.mjs claude-code codex`. Use `node tests/e2e/codex.mjs` to verify the pinned Codex client against the local mock in an environment that permits loopback sockets. CI also runs the packaged Playwright browser checks.
 
+Run `node --test tests/agent-plugins.test.ts` to exercise the host hook payloads and local shell commands. The fixtures check ordinary prompts, sensitive prompts, malformed events, and the fallback response where the host requires one. For a release candidate, install each plugin in its corresponding host and confirm that the prompt guard is enabled using the [coding-agent setup guide](agents.md#verify-and-remove-the-guard).
+
 ## Multilingual and configuration coverage
 
 The security CI job runs the same deterministic matrix as `npm run test:security`. Its fixtures use synthetic text and assert both sensitive-value removal and preservation of unrelated text.
@@ -41,6 +43,6 @@ Test the unpacked extension on Chrome and Edge and record insertion versus copy 
 
 The security suite checks OCR box mapping, pixel masks, uncertainty, and bounds. Packaged Chromium CI synthesizes light PNG and dark JPEG screenshots, runs offline web OCR and extension OCR, and runs the built terminal command against a generated fixture. It checks the sensitive regions, verifies that nearby refund text survives, and exercises unsupported input, manual masks, and exported PNGs. Release checks enforce the existing 3 MB extension and CLI archive budget.
 
-The packaged browser suite exercises native picker, paste, and drop with a fictional Aadhaar fixture and an ordinary sensitive screenshot. It checks that chat handlers receive only replacement files, with opaque masks over the fictional ID and email and the original refund region intact. Synthetic PAN, passport, licence, national ID, and bank-statement images, a mixed batch, and an image without readable text exercise denial.
+The packaged browser suite exercises regular and detached native pickers, paste, and drop with a fictional Aadhaar fixture and an ordinary sensitive screenshot. It checks that chat handlers receive only replacement files, with opaque masks over the fictional ID and email and the original refund region intact. Synthetic PAN, passport, licence, national ID, and bank-statement images, a mixed batch, and an image without readable text exercise denial. The suite also verifies toolbar side-panel configuration, pasting an image into the extension composer, and transferring only the reviewed PNG to the simulated chat.
 
 The pinned Codex executable attaches a synthetic PNG through the real client protocol. The mock upstream checks masked pixels and verifies zero upstream calls for unreadable images and possible identity documents in prompts and tool results. The security suite checks the documented Cursor prompt payload against synthetic files and checks identity titles and machine-readable patterns from selected locales. It does not estimate production recognition accuracy.

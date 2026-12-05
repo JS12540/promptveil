@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "beforeSubmitPrompt": [
+      { "command": "promptveil hook cursor", "timeout": 22, "failClosed": true }
+    ]
+  }
+}

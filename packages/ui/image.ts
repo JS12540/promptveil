@@ -1,7 +1,7 @@
 import { checkEncodedImage, checkImageDimensions, maxImageBytes, type Box } from '../core/image.ts';
 import { scanImageBitmap } from './ocr.ts';
 
-export function mountImageComposer() {
+export function mountImageComposer(insertImage?: (image: Blob) => Promise<boolean>) {
   const panel = document.querySelector<HTMLDetailsElement>('#image-composer')!;
   const composer = panel.closest('main')!;
   const attach = document.querySelector<HTMLButtonElement>('#image-attach')!;
@@ -12,6 +12,9 @@ export function mountImageComposer() {
   const download = document.querySelector<HTMLButtonElement>('#image-download')!;
   const share = document.querySelector<HTMLButtonElement>('#image-share')!;
   const manual = document.querySelector<HTMLButtonElement>('#image-manual')!;
+  const review = document.querySelector<HTMLInputElement>('#image-reviewed')!;
+  const insert = document.querySelector<HTMLButtonElement>('#image-insert')!;
+  const transfer = document.querySelector<HTMLElement>('#image-transfer')!;
   const coordinates = Array.from(panel.querySelectorAll<HTMLInputElement>('.image-coordinate'));
   const context = canvas.getContext('2d', { alpha: false })!;
   let generation = 0;
@@ -19,6 +22,13 @@ export function mountImageComposer() {
   let shareFile: File | undefined;
   let activeFetch: AbortController | undefined;
   let selection: { pointer: number; x: number; y: number } | undefined;
+  let inserting = false;
+
+  function resetReview() {
+    review.checked = false;
+    review.disabled = copy.disabled;
+    insert.disabled = true;
+  }
 
   function reset() {
     generation++;
@@ -34,12 +44,14 @@ export function mountImageComposer() {
     canvas.width = canvas.height = 1;
     canvas.hidden = true;
     copy.disabled = download.disabled = manual.disabled = true;
+    resetReview();
     status.textContent = '';
   }
 
   async function scan(file: File) {
     panel.open = true;
     reset();
+    panel.scrollIntoView({ block: 'nearest' });
     const current = generation;
     const controller = activeFetch = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);
@@ -69,9 +81,10 @@ export function mountImageComposer() {
         if (current !== generation) return;
         for (const box of boxes) paint(box);
         copy.disabled = download.disabled = boxes.length === 0;
+        resetReview();
         if (boxes.length) void prepareShare();
         status.textContent = documentKind
-          ? 'Possible sensitive document. Manually review the whole image, including any portraits or codes.'
+          ? 'Possible sensitive document. Cover any remaining names, addresses, portraits, and codes before attaching or exporting.'
           : boxes.length
           ? (uncertain ? 'Review the suggested masks. Some text was hard to read.' : 'Review the masked image before sharing.')
           : 'No suggested masks. Add a mask to enable export.';
@@ -104,6 +117,7 @@ export function mountImageComposer() {
     }
     paint({ left, top, right: left + width, bottom: top + height });
     copy.disabled = download.disabled = false;
+    resetReview();
     void prepareShare();
     status.textContent = 'Mask added. Review the image before sharing.';
   };
@@ -138,9 +152,33 @@ export function mountImageComposer() {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
   }
 
+  transfer.hidden = !insertImage;
+  review.disabled = true;
+  review.onchange = () => { insert.disabled = inserting || copy.disabled || !review.checked; };
+  insert.onclick = async () => {
+    if (!insertImage || insert.disabled || inserting) return;
+    const current = generation;
+    const revision = shareRevision;
+    inserting = insert.disabled = true;
+    try {
+      const image = await exportImage();
+      if (current !== generation || revision !== shareRevision || !review.checked) return;
+      if (image.size > maxImageBytes) throw new Error('Protected PNG is too large');
+      const placed = await insertImage(image);
+      if (current === generation) status.textContent = placed
+        ? 'Protected PNG passed to the chat. Check that it appears in the draft before sending.'
+        : 'Could not attach to this chat. Reopen the panel from the chat and try again.';
+    } catch {
+      if (current === generation) status.textContent = 'Could not attach the protected PNG. Download it to keep a local copy.';
+    } finally {
+      inserting = false;
+      insert.disabled = copy.disabled || !review.checked;
+    }
+  };
+
   async function prepareShare() {
-    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return;
     const revision = ++shareRevision;
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return;
     share.disabled = true;
     try {
       const file = new File([await exportImage()], 'promptveil-protected.png', { type: 'image/png' });
@@ -189,7 +227,7 @@ export function mountImageComposer() {
     }
   };
 
-  function acceptFiles(files: FileList) {
+  function acceptFiles(files: FileList | File[]) {
     if (files.length === 1) { void scan(files[0]); return; }
     panel.open = true;
     reset();
@@ -201,9 +239,18 @@ export function mountImageComposer() {
   panel.addEventListener('toggle', () => attach.setAttribute('aria-expanded', String(panel.open)));
   attach.onclick = () => { panel.open = true; input.click(); };
   input.onchange = () => { if (input.files?.length) acceptFiles(input.files); };
-  composer.addEventListener('paste', event => {
-    const files = event.clipboardData?.files;
-    if (!files?.length || !Array.from(files).some(file => file.type.startsWith('image/'))) return;
+  window.addEventListener('paste', event => {
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+    const files = Array.from(clipboard.files);
+    if (!files.length) {
+      for (const item of clipboard.items) {
+        if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+    }
+    if (!files.some(file => file.type.startsWith('image/'))) return;
     event.preventDefault();
     acceptFiles(files);
   });

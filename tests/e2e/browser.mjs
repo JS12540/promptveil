@@ -335,7 +335,7 @@ async function verifyProtectedPaste(context, popup) {
   }
 }
 
-async function verifyNativeAttachments(context) {
+async function verifyNativeAttachments(context, extensionOrigin) {
   const origin = 'https://chatgpt.com';
   const page = await context.newPage();
   const documentPath = resolve('tests/fixtures/identity-document.png');
@@ -346,10 +346,18 @@ async function verifyNativeAttachments(context) {
       body: `<main style="height:300px"><form>
         <div id="prompt-textarea" role="textbox" contenteditable="true" style="min-height:48px">Attachment fixture</div>
         <label>Upload <input type="file" multiple></label><button data-testid="send-button">Send</button>
+        <button type="button" id="detached-picker">Choose detached file</button>
         </form></main><script>
         window.attachments = [];
         const add = (source, files) => {
           for (const file of files ?? []) window.attachments.push({ source, name: file.name, file });
+        };
+        document.getElementById('detached-picker').onclick = () => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.addEventListener('input', () => add('detached-input', input.files));
+          input.onchange = () => add('detached-change', input.files);
+          input.click();
         };
         window.addEventListener('input', event => add('input', event.target.files), true);
         window.addEventListener('change', event => add('change', event.target.files), true);
@@ -368,6 +376,16 @@ async function verifyNativeAttachments(context) {
     await blocked.waitFor({ timeout: 25_000 });
     assert.deepEqual(await page.evaluate(() => window.attachments), []);
     assert.equal(await picker.evaluate(input => input.files.length), 0);
+
+    const chooseDetached = async path => {
+      await page.locator('[role="status"]').evaluateAll(notices => notices.forEach(notice => notice.remove()));
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Choose detached file' }).click();
+      await (await chooser).setFiles(path);
+    };
+    await chooseDetached(documentPath);
+    await blocked.waitFor({ timeout: 25_000 });
+    assert.deepEqual(await page.evaluate(() => window.attachments), []);
 
     const editor = page.getByRole('textbox');
     const pasteImage = async path => {
@@ -394,7 +412,7 @@ async function verifyNativeAttachments(context) {
 
     const sensitivePath = resolve('tests/fixtures/agent-image.png');
     const masked = page.getByText('PromptVeil masked sensitive text and attached the protected image.');
-    for (const attach of [path => picker.setInputFiles(path), pasteImage, dropImage]) {
+    for (const attach of [path => picker.setInputFiles(path), chooseDetached, pasteImage, dropImage]) {
       await attach(sensitivePath);
       await masked.waitFor({ timeout: 25_000 });
     }
@@ -406,7 +424,7 @@ async function verifyNativeAttachments(context) {
         reader.readAsDataURL(file);
       }))));
     assert.deepEqual(received.map(({ source, name }) => [source, name]),
-      ['input', 'change', 'paste', 'drop'].map(source => [source, 'promptveil-protected.png']));
+      ['input', 'change', 'detached-input', 'detached-change', 'paste', 'drop'].map(source => [source, 'promptveil-protected.png']));
     const original = PNG.sync.read(await readFile(sensitivePath));
     for (const { data } of received) {
       const output = PNG.sync.read(Buffer.from(data, 'base64'));
@@ -465,6 +483,46 @@ async function verifyNativeAttachments(context) {
     await checked.waitFor({ timeout: 25_000 });
     assert.deepEqual(await page.evaluate(() => window.attachments.map(({ source, name }) => [source, name])),
       ['input', 'change', 'paste', 'drop'].map(source => [source, 'promptveil-checked.png']));
+    await page.evaluate(() => { window.attachments = []; });
+
+    // A normal tab stands in for the browser-owned side panel. Pin its
+    // active-tab query to the fixture while exercising real extension messaging.
+    const panel = await context.newPage();
+    try {
+      await panel.addInitScript(url => {
+        const query = chrome.tabs.query.bind(chrome.tabs);
+        chrome.tabs.query = options => options.active ? query({ url }) : query(options);
+      }, origin + '/attachment-fixture');
+      await panel.goto(extensionOrigin + '/panel.html');
+      await page.bringToFront();
+      await page.evaluate(async data => {
+        const png = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+      }, (await readFile(documentPath)).toString('base64'));
+      await panel.bringToFront();
+      await panel.getByLabel('Prompt', { exact: true }).press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
+      await panel.getByText(/Possible sensitive document/).waitFor({ timeout: 25_000 });
+      assert.equal(await panel.getByLabel('Prompt', { exact: true }).inputValue(), '');
+      assert.deepEqual(await page.evaluate(() => window.attachments), []);
+      const attachReviewed = panel.getByRole('button', { name: 'Attach reviewed PNG to chat' });
+      assert.equal(await attachReviewed.isEnabled(), false);
+      await panel.locator('#image-preview').evaluate(canvas => {
+        const bounds = canvas.getBoundingClientRect();
+        canvas.setPointerCapture = () => {};
+        canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: bounds.left, clientY: bounds.top }));
+        canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: bounds.right, clientY: bounds.bottom }));
+      });
+      await panel.getByLabel(/I checked that sensitive text/).check();
+      await attachReviewed.click();
+      await panel.getByText(/Protected PNG passed to the chat/).waitFor();
+      const [output] = await page.evaluate(async () => Promise.all(window.attachments.map(async ({ source, file }) =>
+        ({ source, name: file.name, bytes: Array.from(new Uint8Array(await file.arrayBuffer())) }))));
+      assert.equal(output.source, 'paste');
+      assert.equal(output.name, 'promptveil-protected.png');
+      assert.ok(PNG.sync.read(Buffer.from(output.bytes)).data.every((byte, index) => byte === (index % 4 === 3 ? 255 : 0)));
+    } finally {
+      await panel.close();
+    }
     await client.detach();
     console.log('Native file picker, clipboard and drop replayed only protected image pixels and withheld synthetic IDs.');
   } finally {
@@ -617,7 +675,8 @@ try {
     const popup = await extensionContext.newPage();
     const errors = [];
     popup.on('pageerror', error => errors.push(error.message));
-    await popup.goto(`chrome-extension://${extensionID(publicKey)}/index.html`);
+    const extensionOrigin = `chrome-extension://${extensionID(publicKey)}`;
+    await popup.goto(extensionOrigin + '/panel.html');
     await scan(popup);
     await verifyImageMask(popup, await imageFixture(popup, 'image/jpeg', true), 'image/jpeg');
     assert.equal(errors.length, 0, errors.join('\n'));
@@ -626,7 +685,9 @@ try {
       await popup.getByText('Insertion unavailable. Use Copy protected text.').waitFor();
     }
     await verifyProtectedPaste(extensionContext, popup);
-    await verifyNativeAttachments(extensionContext);
+    const worker = extensionContext.serviceWorkers()[0] ?? await extensionContext.waitForEvent('serviceworker');
+    assert.equal(await worker.evaluate(async () => (await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick), true);
+    await verifyNativeAttachments(extensionContext, extensionOrigin);
   } finally {
     await extensionContext.close();
   }

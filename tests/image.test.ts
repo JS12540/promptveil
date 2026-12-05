@@ -61,6 +61,20 @@ test('automatic screening flags identity documents even when the full ID number 
   assert.equal(looksLikeFinancialDocument('Please email a copy of the bank statement.'), false);
 });
 
+test('manual review suggests masks for unlabeled Aadhaar and spaced PAN fields', () => {
+  const scan = (lines: string[][]) => imageMasks(lines.flatMap((line, row) => line.map((text, column) => ({
+    text, flags: column === 0 ? 1 : 0, confidence: 0.99,
+    rect: { left: column * 25, top: row * 20, right: column * 25 + 18, bottom: row * 20 + 12 },
+  }))), 1, 150, 100);
+  const aadhaar = scan([['Aadhaar'], ['XXXX', 'XXXX', '0000'], ['01/01/2000']]);
+  assert.equal(aadhaar.documentKind, 'identity');
+  assert.deepEqual(aadhaar.boxes.map(box => [box.left, box.top]), [[0, 17], [22, 17], [47, 17], [0, 37]]);
+  const pan = scan([['Govt.', 'of', 'India'], ['ZZZZZ', '0000', 'Z'], ['SAMPLE']]);
+  assert.equal(pan.documentKind, 'identity');
+  assert.deepEqual(pan.boxes.map(box => [box.left, box.top]), [[0, 17], [22, 17], [47, 17]]);
+  assert.deepEqual(scan([['Refund', '$48'], ['01/01/2000']]).boxes, []);
+});
+
 test('the Cursor prompt hook blocks ID and sensitive image paths before submission', async () => {
   const fixture = (name: string) => fileURLToPath(new URL('./fixtures/' + name, import.meta.url));
   const payload = (file_path: string) => JSON.stringify({ prompt: 'Summarize the attached screenshot.',

@@ -6,12 +6,18 @@ export const maxImagePixels = 12_000_000;
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type OcrWord = { rect: Box; flags: number; confidence: number; text: string };
 
+const aadhaarTitle = /\b(?:aadha{1,2}r|uidai|unique identification authority of india)\b|आधार/iu;
+const indianIssuer = /\b(?:income tax department|(?:govt\.?|government) of india)\b/i;
+const aadhaarNumber = /\b(?:[2-9]\d{3}|[xX*]{4})(?:[ \t-]?(?:\d{4}|[xX*]{4}))[ \t-]?\d{4}\b/g;
+const panNumber = /\b[A-Z]{5}[ \t]*\d{4}[ \t]*[A-Z]\b/gi;
+
 // Document-level signals matter even when only one field is readable. An ID
 // can also carry a portrait, barcode, or data in a script the OCR missed.
 export function looksLikeIdentityDocument(text: string) {
   const normalized = text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').toLowerCase();
-  return /\b(?:aadha{1,2}r|uidai|unique identification authority of india|permanent account number(?: card)?|passport|passeport|pasaporte|passaporte|reisepass|passaporto|national (?:identity|identification|id) card|identity card|carte (?:nationale d.identite|d.identite)|documento (?:nacional de identidad|de identificacao)|cedula de identidad|personalausweis|carta d.identita|residence permit|residency card|(?:driver(?:['’]?s)?|driving) licen[cs]e|voter (?:id|identity) card)\b/.test(normalized) ||
-    /\b(?:income tax department|government of india)\b[\s\S]*\b[A-Z]{5}\s*\d{4}\s*[A-Z]\b/i.test(normalized) ||
+  return aadhaarTitle.test(normalized) ||
+    /\b(?:permanent account number(?: card)?|passport|passeport|pasaporte|passaporte|reisepass|passaporto|national (?:identity|identification|id) card|identity card|carte (?:nationale d.identite|d.identite)|documento (?:nacional de identidad|de identificacao)|cedula de identidad|personalausweis|carta d.identita|residence permit|residency card|(?:driver(?:['’]?s)?|driving) licen[cs]e|voter (?:id|identity) card)\b/.test(normalized) ||
+    (indianIssuer.test(normalized) && (normalized.search(panNumber) !== -1 || normalized.search(aadhaarNumber) !== -1)) ||
     /^\s*(?:P[<A-Z]|[IAC][<A-Z]|V[<A-Z])[A-Z]{3}[A-Z0-9<]{7,}<<[A-Z0-9<]{3,}/m.test(
       text.normalize('NFKC').toUpperCase().split('\n').map(line => line.replace(/[ \t]/g, '')).join('\n')
     );
@@ -77,18 +83,29 @@ export function imageMasks(words: OcrWord[], startOfLine: number, width: number,
   }
   const result = redact(text);
   if (result.status !== 'ok') throw new Error('Image text scan failed');
+  const documentKind = looksLikeIdentityDocument(text) ? 'identity' :
+    looksLikeFinancialDocument(text) ? 'financial' : undefined;
+  const findings = result.findings.map(({ start, end }) => ({ start, end }));
+  if (documentKind === 'identity') {
+    const flattened = text.replace(/\s+/g, ' ');
+    const patterns = [/\b\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\b/g];
+    if (aadhaarTitle.test(flattened) || indianIssuer.test(flattened)) patterns.push(aadhaarNumber);
+    if (indianIssuer.test(flattened) || /\bpermanent account number\b/i.test(flattened)) patterns.push(panNumber);
+    for (const pattern of patterns) {
+      for (const match of text.matchAll(pattern)) findings.push({ start: match.index, end: match.index + match[0].length });
+    }
+    findings.sort((a, b) => a.start - b.start);
+  }
   const boxes = [];
   let index = 0;
   for (const span of spans) {
-    while (index < result.findings.length && result.findings[index].end <= span.start) index++;
-    const finding = result.findings[index];
+    while (index < findings.length && findings[index].end <= span.start) index++;
+    const finding = findings[index];
     if (!finding || finding.start >= span.end) continue;
     const { left, top, right, bottom } = span.rect;
     boxes.push({ left: Math.max(0, left - 3), top: Math.max(0, top - 3),
       right: Math.min(width, right + 3), bottom: Math.min(height, bottom + 3) });
   }
-  const documentKind = looksLikeIdentityDocument(text) ? 'identity' :
-    looksLikeFinancialDocument(text) ? 'financial' : undefined;
   return { boxes, uncertain: uncertain || !spans.length, documentKind };
 }
 

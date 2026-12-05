@@ -1,0 +1,11 @@
+{
+  "name": "promptveil",
+  "owner": { "name": "PromptVeil" },
+  "plugins": [
+    {
+      "name": "promptveil",
+      "source": "./plugins/claude-code",
+      "description": "Check prompts locally for supported sensitive information before submission."
+    }
+  ]
+}

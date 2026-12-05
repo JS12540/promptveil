@@ -65,3 +65,7 @@ See [PS-033](../sessions/PS-033.md) for synthetic document screening and native 
 See [PS-034](../sessions/PS-034.md) for the pixel-level attachment replay and blocking checks.
 
 See [PS-035](../sessions/PS-035.md) for the before-and-after assets and responsive website checks.
+
+See [PS-036](../sessions/PS-036.md) for detached picker coverage, side-panel clipboard input, and reviewed PNG transfer.
+
+See [PS-037](../sessions/PS-037.md) for the six plugin hook contract checks and isolated Codex installation.

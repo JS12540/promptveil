@@ -146,16 +146,13 @@ if (webOnly) {
 async function buildRelease() {
   const { version } = JSON.parse(await readFile('package.json', 'utf8'));
   const python = process.platform === 'win32' ? 'python' : 'python3';
-  await put(join(extension, 'index.html'), html('PromptVeil · Private composer',
-    '<link rel="stylesheet" href="./assets/style.css"><link rel="stylesheet" href="./assets/popup.css">',
-    composer + '<footer class="popup-footer"><button class="secondary" type="button" id="open-guard-diagnostics">Open guard diagnostics in a new tab</button><div id="diagnostics-open-status" role="status"></div></footer><script type="module" src="./apps/extension/index.js"></script>'));
   const panel = composer.replace('Scan locally, then copy or transfer the protected text.', 'Write here. Protect and insert places the checked draft in your chat.');
   await put(join(extension, 'panel.html'), html('PromptVeil · Private chat composer',
     '<link rel="stylesheet" href="./assets/style.css">',
-    panel + '<script type="module" src="./apps/extension/index.js"></script>'));
+    panel.replace('</main>', '<footer><button class="secondary" type="button" id="open-guard-diagnostics">Open guard diagnostics in a new tab</button><div id="diagnostics-open-status" role="status"></div></footer></main>') +
+    '<script type="module" src="./apps/extension/index.js"></script>'));
   await put(join(extension, 'attachment-scan.html'), html('PromptVeil attachment scanner', '',
     '<script type="module" src="./apps/extension/attachment-scan.js"></script>'));
-  await put(join(extension, 'assets/popup.css'), 'body { width: 420px; max-width: 100vw; } .popup-footer { padding: 0 1.25rem 1.25rem; }');
   await cp('apps/extension/diagnostics.html', join(extension, 'diagnostics.html'));
   await cp('apps/extension/diagnostics.css', join(extension, 'assets/diagnostics.css'));
   await cp('packages/ui/style.css', join(extension, 'assets/style.css'));
@@ -167,12 +164,15 @@ async function buildRelease() {
     'apps/extension/providers.ts', 'apps/extension/background.ts', 'apps/extension/attachment-scan.ts',
     'apps/extension/scan-pause.ts', 'apps/extension/guard-diagnostics.ts', 'apps/extension/diagnostics-page.ts']);
   await copyOcr(join(extension, 'packages/ui/ocr'), true);
+  const picker = stripTypeScriptTypes(await readFile('apps/extension/file-picker.ts', 'utf8'), { mode: 'strip' });
+  await put(join(extension, 'apps/extension/file-picker.js'), '(() => {\n' + picker + '\n})();\n');
   await buildPasteScript();
   execFileSync(python, ['scripts/artifacts.py', 'icons', join(extension, 'assets'), '16', '32', '48', '128'], { stdio: 'inherit' });
 
   const packageRoot = join(cli, 'package');
   await compile(packageRoot, ['apps/cli/index.ts', 'apps/cli/image.ts', 'apps/cli/agents.ts', 'apps/gateway/index.ts', 'apps/gateway/images.ts', 'apps/gateway/image-worker.ts',
-    'adapters/claude-code/index.ts', 'adapters/codex/index.ts', 'adapters/cursor/index.ts', 'adapters/gemini/index.ts', 'packages/core/index.ts', 'packages/core/image.ts']);
+    'adapters/claude-code/index.ts', 'adapters/codex/index.ts', 'adapters/cursor/index.ts', 'adapters/gemini/index.ts',
+    'adapters/antigravity/index.ts', 'packages/core/index.ts', 'packages/core/image.ts']);
   await copyOcr(join(packageRoot, 'apps/cli/ocr'));
   for (const codec of ['pngjs', 'jpeg-js']) {
     const vendor = join(packageRoot, 'apps/cli/vendor', codec);
@@ -191,10 +191,14 @@ async function buildRelease() {
       if (error.code !== 'ENOENT') throw error;
     });
   }
+  const plugins = join(output, 'agent-plugins');
+  for (const source of ['.claude-plugin', 'plugins', 'LICENSE', 'NOTICE']) {
+    await cp(source, join(plugins, source), { recursive: true });
+  }
   execFileSync(python, ['scripts/artifacts.py', 'pack', output, version], { stdio: 'inherit' });
-  const artifacts = ['extension.zip', 'site.zip', `cli/promptveil-${version}.tgz`];
+  const artifacts = ['extension.zip', 'site.zip', 'agent-plugins.zip', `cli/promptveil-${version}.tgz`];
   const sums = await Promise.all(artifacts.map(async name =>
     `${createHash('sha256').update(await readFile(join(output, name))).digest('hex')}  ${name.split('/').at(-1)}`));
   await put(join(output, 'SHA256SUMS'), sums.join('\n') + '\n');
-  console.log('Built web, extension, CLI package, and checksums in dist/.');
+  console.log('Built web, extension, CLI, agent plugins, and checksums in dist/.');
 }

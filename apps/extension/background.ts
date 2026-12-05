@@ -10,12 +10,19 @@ declare const chrome: {
       addListener(listener: (message: unknown, sender: { id?: string; url?: string; frameId?: number; tab?: { id?: number } }, respond: (result: unknown) => void) => boolean | void): void;
     };
   };
-  sidePanel: { open(options: { tabId: number }): Promise<void> };
+  sidePanel: {
+    open(options: { tabId: number }): Promise<void>;
+    setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void>;
+  };
   offscreen: { createDocument(options: { url: string; reasons: string[]; justification: string }): Promise<void> };
 };
 
 const scanner = 'attachment-scan.html';
 let scanning = false;
+
+void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(error => {
+  console.error('PromptVeil could not enable the toolbar side panel.', error);
+});
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id ||

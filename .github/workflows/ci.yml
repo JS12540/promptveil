@@ -162,6 +162,7 @@ jobs:
           path: |
             dist/extension.zip
             dist/site.zip
+            dist/agent-plugins.zip
             dist/cli/*.tgz
             dist/SHA256SUMS
             dist/evaluation.json

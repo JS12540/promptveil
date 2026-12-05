@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Add host-specific plugin or extension installation for coding-agent prompt guards. Include a local protection workflow for Grok Bot.
+- Open the private composer in the browser side panel from the toolbar, intercept native file pickers created outside the chat page, and allow clipboard images and reviewed PNGs in the composer.
+
 ## 1.2.0
 
 - Scan native file-picker selections, image pastes, and drops locally on supported chat pages. Mask detected sensitive text and attach a freshly encoded PNG.

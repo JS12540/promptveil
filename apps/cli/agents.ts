@@ -7,6 +7,7 @@ import { claudeCode } from '../../adapters/claude-code/index.ts';
 import { codex } from '../../adapters/codex/index.ts';
 import { cursor } from '../../adapters/cursor/index.ts';
 import { gemini } from '../../adapters/gemini/index.ts';
+import { antigravity } from '../../adapters/antigravity/index.ts';
 import { protect } from '../../packages/core/index.ts';
 import { imageFormat } from '../../packages/core/image.ts';
 import { maxInlineImageBytes, protectInlineImage } from '../gateway/images.ts';
@@ -26,12 +27,20 @@ function quote(value: string) {
 }
 
 export function guard(agentName: string, body: string) {
-  const name = agent(agentName);
-  const adapter = adapters[name];
+  const name = agentName === 'antigravity' || agentName === 'grok-build' ? agentName : agent(agentName);
+  const adapter = name === 'antigravity' ? antigravity : name === 'grok-build' ? codex : adapters[name];
   try {
     const event = JSON.parse(body);
-    if (typeof event?.prompt !== 'string' || (name !== 'cursor' && event.hook_event_name !== eventNames[name])) throw new Error();
-    const result = protect(event.prompt);
+    const prompt = name === 'antigravity' ? event?.lastUserInput : event?.prompt;
+    if (typeof prompt !== 'string') throw new Error();
+    if (name === 'antigravity') {
+      if (event.hookEventName !== 'PreInvocation') throw new Error();
+    } else if (name === 'grok-build') {
+      if (event.hookEventName !== 'user_prompt_submit' || event.hook_event_name !== 'UserPromptSubmit') throw new Error();
+    } else if (name !== 'cursor' && event.hook_event_name !== eventNames[name]) {
+      throw new Error();
+    }
+    const result = protect(prompt);
     if (result.status === 'ok' && !result.findings.length) return name === 'cursor' ? cursor.allow : {};
   } catch {
     return adapter.block('PromptVeil could not verify this prompt.');

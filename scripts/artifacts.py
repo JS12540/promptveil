@@ -42,6 +42,7 @@ def zip_tree(root, path):
 def pack(dist, version):
     zip_tree(dist / 'extension', dist / 'extension.zip')
     zip_tree(dist / 'web', dist / 'site.zip')
+    zip_tree(dist / 'agent-plugins', dist / 'agent-plugins.zip')
     root = dist / 'cli/package'
     with (dist / f'cli/promptveil-{version}.tgz').open('wb') as handle:
         with gzip.GzipFile(filename='', mode='wb', fileobj=handle, mtime=0) as compressed:

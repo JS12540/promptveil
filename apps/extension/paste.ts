@@ -1,5 +1,5 @@
 import { protect } from '../../packages/core/index.ts';
-import { mountAttachmentGuard } from './attachment.ts';
+import { mountAttachmentGuard, protectedImageFile } from './attachment.ts';
 import { chatPasteEditorSelectors } from './providers.ts';
 import { createGuardDiagnostics, guardDiagnosticsMessage } from './guard-diagnostics.ts';
 import { mountLauncher } from './launcher.ts';
@@ -112,7 +112,7 @@ function submittedEditor(target: unknown, selectors: string[]) {
 if (typeof window !== 'undefined') {
   const sendPause = createSendPause();
   const diagnostics = createGuardDiagnostics();
-  const isComposer = (url?: string) => url === chrome.runtime.getURL('panel.html') || url === chrome.runtime.getURL('index.html');
+  const isComposer = (url?: string) => url === chrome.runtime.getURL('panel.html');
   chrome.runtime.onConnect.addListener(port => {
     if (port.name !== scanPausePortName || port.sender?.id !== chrome.runtime.id) return;
     if (isComposer(port.sender?.url)) sendPause.attach(port);
@@ -139,6 +139,25 @@ if (typeof window !== 'undefined') {
 
   const selectors = () => chatPasteEditorSelectors(location.href);
   const attachmentPending = mountAttachmentGuard(data => chrome.runtime.sendMessage({ type: 'promptveil:scan-attachment', data }), notify);
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    const request = message as { type?: unknown; png?: unknown; url?: unknown } | undefined;
+    if (request?.type !== 'promptveil:insert-reviewed-image' || sender.id !== chrome.runtime.id || !isComposer(sender.url)) return;
+    if (request.url !== location.href || typeof request.png !== 'string' || attachmentPending()) { respond(false); return; }
+    const rules = selectors();
+    const editor = rules.map(rule => [...document.querySelectorAll(rule)]
+      .map(element => chatEditor(element, rules))
+      .filter((element): element is HTMLElement => Boolean(element?.getClientRects().length)))
+      .find(matches => matches.length > 0);
+    if (!editor || new Set(editor).size !== 1) { respond(false); return; }
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(protectedImageFile(request.png, true));
+      editor[0].dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true, composed: true }));
+      respond(true);
+    } catch {
+      respond(false);
+    }
+  });
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message !== guardDiagnosticsMessage || sender.id !== chrome.runtime.id) return;
     const rules = selectors();

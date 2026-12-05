@@ -11,6 +11,7 @@ declare const chrome: {
     query(query: object): Promise<Tab[]>;
     create(options: { url: string; openerTabId: number }): Promise<Tab>;
     connect(tabId: number, options: { name: string; frameId: number }): ChatScanPort;
+    sendMessage(tabId: number, message: unknown, options: { frameId: number }): Promise<unknown>;
   };
   runtime: { getURL(path: string): string };
   scripting: {
@@ -18,10 +19,9 @@ declare const chrome: {
   };
 };
 
-const sidePanel = location.pathname === '/panel.html';
 const target = await chrome.tabs.query({ active: true, currentWindow: true }).then(tabs => tabs[0]).catch(() => undefined);
 const selectors = chatEditorSelectors(target?.url);
-const canTransfer = Boolean(target?.url?.startsWith('https://')) && (!sidePanel || selectors.length > 0);
+const canTransfer = Boolean(target?.url?.startsWith('https://'));
 const tabId = target?.id;
 const needsSendPause = canTransfer && selectors.length > 0 && tabId !== undefined;
 let previousDraft: string | undefined;
@@ -70,4 +70,15 @@ if (diagnostics && tabId !== undefined) {
   diagnostics.disabled = true;
 }
 
-mountImageComposer();
+mountImageComposer(needsSendPause ? async image => {
+  const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (current?.id !== tabId || current?.url !== target?.url) return false;
+  const png = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reader.onabort = () => reject(new Error('Could not read the protected PNG'));
+    reader.readAsDataURL(image);
+  });
+  return await chrome.tabs.sendMessage(tabId, { type: 'promptveil:insert-reviewed-image', png, url: current.url },
+    { frameId: 0 }) === true;
+} : undefined);

@@ -15,7 +15,7 @@
   </details>
   <details id="image-composer">
     <summary>Protect an image</summary>
-    <p>Choose, paste, or drop a PNG or JPEG. Review the masks before copying or downloading.</p>
+    <p>Choose a PNG or JPEG, paste it with Ctrl+V or ⌘V, or drop it here. Review the masks before sharing.</p>
     <label for="image-input">Image file</label>
     <input id="image-input" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
     <p id="image-status" role="status"></p>
@@ -33,6 +33,10 @@
       <button type="button" class="secondary" id="image-download" disabled>Download protected PNG</button>
       <button type="button" class="secondary" id="image-share" hidden disabled>Share protected image</button>
       <button type="button" class="secondary" id="image-clear">Clear image</button>
+    </div>
+    <div id="image-transfer" hidden>
+      <label class="check"><input type="checkbox" id="image-reviewed"> I checked that sensitive text, faces, and codes are covered.</label>
+      <button type="button" id="image-insert" disabled>Attach reviewed PNG to chat</button>
     </div>
   </details>
 </main>

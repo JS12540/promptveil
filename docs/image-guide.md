@@ -6,7 +6,7 @@ Use PromptVeil to mask sensitive text in a screenshot before sharing it with an 
 
 With PromptVeil enabled and site access allowed, use the chat's normal file picker, paste an image, or drop it onto the chat page. PromptVeil holds the original while it scans locally. When the scan can locate supported sensitive text, PromptVeil masks those pixels and automatically attaches a protected PNG. An image that passes the scan with no findings also continues as a newly encoded PNG.
 
-Possible identity documents, bank statements, and uncertain or unsupported files stay blocked with an on-page notice. If any file in a selection is blocked, that whole selection stays out of the chat. For a blocked screenshot you still need to share, use the private composer to review and mask it manually. Review both sides, portraits, and machine-readable codes on government documents.
+Possible identity documents, bank statements, and uncertain or unsupported files stay blocked with an on-page notice. If any file in a selection is blocked, that whole selection stays out of the chat. For a blocked screenshot you still need to share, use the private composer to mask and review it, then attach the reviewed PNG directly. Review both sides, portraits, and machine-readable codes on government documents.
 
 ## See automatic masking and blocking
 
@@ -29,7 +29,8 @@ The before and after images were captured using the packaged extension on a simu
 3. Select **Attach image** and choose the PNG. You can also paste a screenshot or drop a file into the composer.
 4. Review the preview. The customer ID and email should be covered. The **$48 refund** should remain visible.
 5. Drag over any details the scan missed. For precise placement, open **Add a mask manually** and enter pixel coordinates.
-6. Select **Copy protected image** or **Download protected PNG**. On supported phones, **Share protected image** opens the system share sheet with the protected copy.
+6. In the extension side panel on a supported chat, confirm that you reviewed the masks and select **Attach reviewed PNG to chat**. Check that the PNG appears in the draft before sending.
+7. For other apps, select **Copy protected image** or **Download protected PNG**. On supported phones, **Share protected image** opens the system share sheet with the protected copy.
 
 ![PromptVeil extension with the Attach image button visible](assets/image-guide/attach-image.png)
 

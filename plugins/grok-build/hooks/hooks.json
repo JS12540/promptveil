@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "promptveil hook grok-build", "timeout": 5, "failClosed": true }
+        ]
+      }
+    ]
+  }
+}

@@ -21,11 +21,11 @@ With npm, use `npm run build`. See the [testing guide](testing.md) for verificat
 
 1. Extract the release's `extension.zip` or use the local `dist/extension/` directory.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge. Turn on developer mode and select **Load unpacked**, then choose the directory containing `manifest.json`.
-3. Refresh your AI chat tab, then click **Write with PromptVeil**. See the [compatibility matrix](compatibility.md) for the listed launchers. You can also click the PromptVeil toolbar icon.
+3. Refresh your AI chat tab, then click **Write with PromptVeil** or the PromptVeil toolbar icon. Both open the browser side panel. See the [compatibility matrix](compatibility.md) for the listed launchers.
 4. Type `Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.` in the PromptVeil composer. Click **Protect and insert**. The protected text should appear in the chat editor as a draft. Review it before sending.
 5. Try `Password: never-valid-fixture` and confirm PromptVeil blocks it.
 
-If a transfer is declined, check that the chat tab is still active and its editor is empty. Reopen the panel after navigating to another chat. On other HTTPS sites, focus an empty message field, open the toolbar popup, and select **Protect and insert**. If the editor declines direct insertion, use **Copy protected text** instead. To uninstall, select **Remove** on the browser extensions page.
+If a transfer is declined, check that the chat tab is still active and its editor is empty. Reopen the panel after navigating to another chat. On other HTTPS sites, focus an empty message field, open the side panel from the toolbar, and select **Protect and insert**. If the editor declines direct insertion, use **Copy protected text** instead. To uninstall, select **Remove** on the browser extensions page.
 
 ### Direct paste in Chrome
 
@@ -53,7 +53,7 @@ If the offline message is missing, open the app once online and allow the offlin
 Install the release tarball or its local equivalent.
 
 ```sh
-npm install -g ./dist/cli/promptveil-1.2.0.tgz
+npm install -g ./dist/cli/promptveil-1.3.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 promptveil scan --file ./sample.txt --json

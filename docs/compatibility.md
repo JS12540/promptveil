@@ -14,6 +14,10 @@ The table lists capabilities in the prerelease and the checks used to establish 
 | Codex | Native `UserPromptSubmit` blocking | Client 0.172.0 reported a blocked synthetic submission in an isolated headless run. Interactive hook trust and failure cases pending. |
 | Cursor Agent Chat | Native `beforeSubmitPrompt` blocking for prompt text and image paths exposed as attachments | Synthetic hook checks cover identity images, sensitive screenshots, and unreadable files. Desktop client verification pending. |
 | Gemini CLI | Native `BeforeAgent` blocking | The isolated installer and configured hook command passed synthetic checks against the documented protocol. Live Gemini CLI verification pending. |
+| Claude Code, Codex, Gemini CLI, and Cursor packages | Local plugin or extension installation with PromptVeil 1.3.0 on PATH | See the [agent setup guide](agents.md) for activation and trust steps. Verify plugin loading and blocking in the actual host before relying on it. |
+| Google Antigravity | Plugin-based text guard at `PreInvocation` | Live host installation and blocking checks pending. This hook reads the user text exposed by Antigravity. |
+| Grok Build Terminal UI | Plugin-based text guard at `UserPromptSubmit` | Live host installation and blocking checks pending. |
+| Grok Bot | Manual scanning in the local CLI or browser composer | Review the protected result before sharing. Grok Bot’s enterprise inference hooks require a public HTTPS endpoint. [Endpoint requirements](https://docs.grok.com/grok-bot/inference-hooks#endpoint-requirements) |
 | Codex HTTP Responses relay | Supported model-bound text through isolated API-key configuration | Socket-free fixtures verify masking in forwarded file-read text and structured environment maps. Live API-key smoke pending. |
 
 Document browser and OS versions, provider URL, auth mode, and insertion versus copy on each run. Coverage applies to the tested workflow and configuration.
@@ -24,6 +28,6 @@ The packaged PWA caches its scan worker and module dependencies within the compo
 
 The shared text test matrix exercises selected localized customer ID and date-of-birth labels, Unicode digits, and source and dotenv forms. See the [coverage matrix](testing.md#multilingual-and-configuration-coverage) for exact languages and fixture boundaries.
 
-Image protection uses bundled English OCR for PNG and JPEG. Packaged Chromium verifies automatic masking and reattachment on a ChatGPT-shaped fixture for file selection, clipboard paste, and drag-and-drop. Live provider acceptance of replayed attachments remains to be checked. The web app uses the same OCR engine and needs a browser with WebAssembly SIMD and image decoding support. See [image usage](usage.md#protect-images) and the [packaged checks](testing.md#image-redaction-checks).
+Image protection uses bundled English OCR for PNG and JPEG. Packaged Chromium verifies masking and reattachment for regular and detached file pickers, clipboard paste, and drag-and-drop on a simulated chat page. It also verifies clipboard input in the extension composer and transfer of a reviewed PNG. Live provider acceptance of replayed attachments remains to be checked. The web app uses the same OCR engine and needs a browser with WebAssembly SIMD and image decoding support. See [image usage](usage.md#protect-images) and the [packaged checks](testing.md#image-redaction-checks).
 
 The dedicated Codex relay supports inline PNG/JPEG input in supported Responses message and structured tool output items. It stops possible identity documents and bank statements. Codex's native prompt hook checks text, and direct model traffic is outside the relay.

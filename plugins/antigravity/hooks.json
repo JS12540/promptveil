@@ -1,0 +1,12 @@
+{
+  "promptveil-prompt-guard": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "promptveil hook antigravity || printf '%s\\n' '{\"terminationBehavior\":\"terminate\",\"injectSteps\":[{\"errorMessage\":{\"userMessage\":\"PromptVeil could not run. Check the local CLI installation.\"}}]}'",
+        "timeout": 5
+      }
+    ]
+  }
+}

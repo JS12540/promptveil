@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "promptveil hook codex || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"PromptVeil could not run. Check the local CLI installation.\"}'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

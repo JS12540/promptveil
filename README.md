@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.2.0 prepared for release. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.3.0 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -159,7 +159,7 @@ The in-page launcher is configured for ChatGPT, Claude, Gemini, Grok, DeepSeek, 
 
 After loading or reloading PromptVeil, refresh the chat page. Hover over **Write with PromptVeil** to confirm that the updated native guard is active. Copy the full synthetic text `Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.` and paste it into the native chat editor. PromptVeil cancels the original paste and inserts approved plain text at the current selection. The customer ID and email should be masked, and the $48 refund should stay intact. A detected credential blocks the paste. An ambiguous result stays out of the editor until you review it in the PromptVeil composer. On a recognized chat editor, Enter and Send also check the current draft. A clean draft proceeds immediately. If the guard masks an existing draft, review the result and send it again. Detected credentials and unresolved findings pause Send. During a scan started in the private composer, recognized Enter and Send actions in that chat tab are canceled until scanning and insertion finish. Press Send again after reviewing.
 
-When you type directly, a brief pause triggers local feedback while leaving the draft editable. Enter and Send scan the latest text immediately, including inputs such as `Cusotmer id : 1234455`. The private composer is available when you want to scan before placing text on the provider page. Use **Open guard diagnostics in a new tab** from the extension popup to see the build and event counts. [Browser test steps](docs/install.md#debug-native-paste-or-send)
+When you type directly, a brief pause triggers local feedback while leaving the draft editable. Enter and Send scan the latest text immediately, including inputs such as `Cusotmer id : 1234455`. The private composer is available when you want to scan before placing text on the provider page. Use **Open guard diagnostics in a new tab** from the side panel to see the build and event counts. [Browser test steps](docs/install.md#debug-native-paste-or-send)
 
 ## Install from a browser store
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Use the tarball from a tagged release or generate it with `npm run build`. Python 3 is used during release packaging. The installed CLI runs on Node.js.
 
 ```bash
-npm install -g ./dist/cli/promptveil-1.2.0.tgz
+npm install -g ./dist/cli/promptveil-1.3.0.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -207,7 +207,7 @@ On supported chat pages, PromptVeil holds native file-picker selections, pasted 
 
 [Try the fictional ID specimen](docs/assets/image-guide/identity-sample.png) to see the whole attachment blocked. The visual examples were verified with the packaged extension on a simulated chat page.
 
-In the Chrome extension or web composer, select **Attach image** or paste or drop a PNG or JPEG into the composer. Review the suggested masks and drag over any details the scan missed. **Copy protected image** copies a new PNG. **Download protected PNG** gives you a file to attach manually.
+In the Chrome side panel or web composer, select **Attach image** or paste or drop a PNG or JPEG into the composer. Review the suggested masks and drag over any details the scan missed. On a supported chat, confirm your review and select **Attach reviewed PNG to chat**. You can also copy or download the protected PNG.
 
 From a terminal, use the source command after dependency installation or replace `node apps/cli/index.ts` with `promptveil` after installing the CLI:
 
@@ -221,7 +221,19 @@ Open the output and review it before attaching it to an AI chat or coding agent.
 
 ## Set up coding-agent guards
 
-Install the CLI first. The hook installer currently targets macOS and Linux. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed command. Confirm behavior in the agent after installation.
+Install the PromptVeil 1.3.0 CLI first and run `promptveil --help` in the environment that launches your agent. Use macOS or Linux with a POSIX shell. Start from the matching source checkout or extract `agent-plugins.zip` from the release.
+
+| Host | Installation option |
+| --- | --- |
+| Claude Code | [Add the PromptVeil marketplace and install using `/plugin`](docs/agents.md#claude-code-marketplace) |
+| Codex | [Register the local marketplace, install, and trust the hook](docs/agents.md#codex-local-marketplace) |
+| Gemini CLI | [Install the Gemini CLI extension](docs/agents.md#gemini-cli-extension) |
+| Cursor Agent Chat | [Load the local Cursor plugin](docs/agents.md#cursor-local-plugin) |
+| Google Antigravity | [Install the local Antigravity plugin](docs/agents.md#antigravity-plugin) |
+| Grok Build Terminal UI | [Install the Grok Build terminal plugin](docs/agents.md#grok-build-terminal-plugin) |
+| Grok Bot | [Protect text and images locally before sharing](docs/agents.md#grok-bot) |
+
+Use one hook installation method per host. The following direct installer remains available for Claude Code, Codex, Cursor, and Gemini CLI. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed command. Confirm behavior in the agent with a synthetic prompt after installation.
 
 ### Claude Code
 
@@ -345,7 +357,7 @@ PromptVeil uses text patterns and context. It is independent of file extensions 
 | Code and config | Credential assignments tested in JavaScript, TypeScript, Python, Go, Kotlin, PowerShell, and PHP-style syntax. Config masking covers JSON scalars, including nested arrays, and common line-based YAML, TOML, INI, properties, and shell assignments. Docker and Kubernetes environment declarations also have targeted cases. |
 | Credentials | Supported private-key markers, selected OpenAI, GitHub and AWS token signatures, JWT-shaped tokens, credential assignments, authorization headers, and database credentials in supported URLs. Config mode also masks unfamiliar assignment values. |
 | Personal information | Email, PAN, UPI, and supported labeled forms of customer and account IDs, phone numbers, card numbers, Aadhaar, names, addresses, dates of birth, US SSNs, and IFSC routing codes. Actions vary by surface. |
-| Coding environments | Local CLI on supported Node platforms, native prompt hooks for Claude Code, Codex, Cursor Agent Chat and Gemini CLI, and supported tool-output masking in the dedicated Codex relay. Check the matrix for observed host and auth coverage. |
+| Coding environments | Local CLI, host plugins and extensions, direct prompt-hook installation, and supported tool-output masking in the dedicated Codex relay. [Installation options](docs/agents.md) · [Verified host coverage](docs/compatibility.md) |
 
 Unknown or computed secrets, arbitrary encodings, unsupported syntax, and data outside the configured guard can escape detection. The 650-prompt evaluation measures this synthetic corpus. [Compatibility](docs/compatibility.md) · [Threat model](docs/threat-model.md) · [Evaluation method](eval/README.md)
 

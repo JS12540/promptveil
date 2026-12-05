@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "promptveil-prompt-guard",
+            "type": "command",
+            "command": "promptveil hook gemini || printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"PromptVeil could not run. Check the local CLI installation.\"}'",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

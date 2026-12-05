@@ -8,7 +8,7 @@ PromptVeil reduces accidental disclosure of supported identifiers and credential
 
 | Boundary | Behavior |
 | --- | --- |
-| Composer → provider | Keep the raw draft in the extension-owned side panel or toolbar popup. The host page launcher handles opening the panel. Only the protected result goes to the provider editor. Keep restoration in memory in the local viewer. |
+| Composer → provider | Keep the raw draft in the extension-owned side panel. The toolbar and host page launcher both open that panel. Only protected output goes to the selected provider editor. Keep restoration in memory in the local viewer. |
 | Relay → provider | Use the fixed upstream API and a separate upstream API key. Reject unsupported request shapes and scan failures before forwarding. |
 | Host → native hook | Coverage depends on the host invoking the configured hook, trust settings, and host handling of hook failures. |
 | Website → app | Serve first-party static assets. Offline support covers local scanning after assets are cached. |

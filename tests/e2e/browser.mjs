@@ -108,8 +108,9 @@ async function verifyImageFailures(page) {
   }, buffer.toString('base64'));
   await page.getByText('No suggested masks. Add a mask to enable export.').waitFor({ timeout: 25_000 });
   assert.equal(await download.isEnabled(), false);
-  await page.getByText('Add a mask manually', { exact: true }).click();
-  await page.getByLabel('Width', { exact: true }).fill('20');
+  const width = page.getByLabel('Width', { exact: true });
+  assert.ok(await width.isVisible(), 'Manual mask controls should open when no masks are suggested');
+  await width.fill('20');
   await page.getByLabel('Height', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Add mask', exact: true }).click();
   const share = page.getByRole('button', { name: 'Share protected image' });

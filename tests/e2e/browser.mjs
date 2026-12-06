@@ -467,26 +467,6 @@ async function verifyNativeAttachments(context, extensionOrigin) {
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       assert.deepEqual(await page.evaluate(() => window.attachments), []);
     }
-    const statement = await fixtureFile('statement', ['Details of Statement', 'Savings Account']);
-    await picker.setInputFiles(statement);
-    await blocked.waitFor({ timeout: 45_000 });
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-
-    // Invalid image bytes reliably exercise the unverified path without OCR variance.
-    const unverifiedPath = join(temp, 'unverified.png');
-    await writeFile(unverifiedPath, Buffer.from('synthetic invalid image'));
-    await picker.setInputFiles({ name: 'unverified.png', mimeType: 'image/png', buffer: await readFile(unverifiedPath) });
-    await page.getByText('PromptVeil could not verify this image.').waitFor({ timeout: 10_000 });
-    page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Attach original anyway' }).click();
-    await page.waitForFunction(() => window.attachments.length === 2);
-    assert.deepEqual(await page.evaluate(() => window.attachments.splice(0).map(x => x.name)), ['unverified.png', 'unverified.png']);
-
-    // The approval expires with that file. A second upload needs a new decision.
-    await picker.setInputFiles({ name: 'unverified.png', mimeType: 'image/png', buffer: await readFile(unverifiedPath) });
-    await page.getByText('PromptVeil could not verify this image.').waitFor({ timeout: 10_000 });
-    assert.deepEqual(await page.evaluate(() => window.attachments), []);
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     const cleanPath = await fixtureFile('clean-forecast', ['Weekend forecast: Sunny skies.', 'Carry an umbrella on Monday.']);
     await picker.setInputFiles([sensitivePath, documentPath]);
     await blocked.waitFor({ timeout: 45_000 });

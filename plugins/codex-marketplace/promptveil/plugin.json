@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "promptveil",
-  "version": "1.3.3",
-  "description": "Check Codex prompts locally for supported sensitive information.",
+  "version": "1.3.4",
+  "description": "Protect Codex prompts and withhold sensitive tool results before they reach the model.",
   "author": { "name": "PromptVeil" },
   "license": "Apache-2.0",
   "extensions": { "com.openai": { "hooks": "./hooks/hooks.json" } }

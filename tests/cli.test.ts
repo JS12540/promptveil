@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { guard } from '../apps/cli/agents.ts';
+import { guard, guardToolOutput } from '../apps/cli/agents.ts';
 
 const cli = fileURLToPath(new URL('../apps/cli/index.ts', import.meta.url));
 function run(args: string[], input = '', env = process.env) {
@@ -60,6 +60,37 @@ test('both adapters block protected prompts without returning detected values', 
     const invalid = guard(agent, '{');
     assert.equal('decision' in invalid && invalid.decision, 'block');
   }
+});
+
+test('post-tool hooks redact Claude output and withhold sensitive Codex and Gemini results', () => {
+  const secretOutput = { content: [{ type: 'text', text: 'MAIL_PASSWORD=fixture-never-valid\nCustomer ID: 73918426' }] };
+  const clean = JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: 'ordinary source code' }] } });
+  assert.deepEqual(guardToolOutput('codex', clean), {});
+  assert.deepEqual(guardToolOutput('claude-code', clean), {});
+  assert.deepEqual(guardToolOutput('gemini', JSON.stringify({ hook_event_name: 'AfterTool', tool_response: { llmContent: 'ordinary source code' } })), {});
+
+  const codex = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: secretOutput }));
+  assert.equal('decision' in codex && codex.decision, 'block');
+  assert.doesNotMatch(JSON.stringify(codex), /fixture-never-valid|73918426/);
+
+  const claude = guardToolOutput('claude-code', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: secretOutput }));
+  const claudeText = JSON.stringify(claude);
+  assert.match(claudeText, /\[PV_REDACTED\]/);
+  assert.doesNotMatch(claudeText, /fixture-never-valid|73918426/);
+
+  const gemini = guardToolOutput('gemini', JSON.stringify({ hook_event_name: 'AfterTool', tool_response: { llmContent: 'Customer ID: 73918426' } }));
+  assert.equal('decision' in gemini && gemini.decision, 'deny');
+  assert.doesNotMatch(JSON.stringify(gemini), /73918426/);
+});
+
+test('post-tool hooks withhold malformed, oversized, and image tool results without echoing them', () => {
+  const malformed = guardToolOutput('codex', '{');
+  assert.equal('decision' in malformed && malformed.decision, 'block');
+  const huge = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: 'x'.repeat(65_537) }));
+  assert.equal('decision' in huge && huge.decision, 'block');
+  const image = guardToolOutput('claude-code', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { type: 'image', data: 'synthetic-image-payload' } }));
+  assert.doesNotMatch(JSON.stringify(image), /synthetic-image-payload/);
+  assert.match(JSON.stringify(image), /withheld/);
 });
 
 test('installer previews, applies idempotently, and preserves unrelated hooks', { skip: process.platform === 'win32' }, t => {

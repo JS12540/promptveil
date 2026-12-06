@@ -11,6 +11,18 @@
           }
         ]
       }
+    ],
+    "AfterTool": [
+      {
+        "hooks": [
+          {
+            "name": "promptveil-tool-output-guard",
+            "type": "command",
+            "command": "promptveil hook gemini-tool-output || printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"PromptVeil could not verify tool output, so it was withheld.\"}'",
+            "timeout": 10000
+          }
+        ]
+      }
     ]
   }
 }

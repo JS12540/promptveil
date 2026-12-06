@@ -26,14 +26,14 @@ The protected text keeps the support request and refund and replaces the fiction
 
 ## Install the CLI package
 
-End users can install the packaged CLI directly from the tagged GitHub release; no repository checkout or downloaded release folder is needed. This release URL is available after v1.3.3 is published:
+End users can install the packaged CLI directly from the tagged GitHub release; no repository checkout or downloaded release folder is needed. This release URL is available after v1.3.4 is published:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.3/promptveil-1.3.3.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz
 promptveil --help
 ```
 
-For a development build, run `npm run build` from the repository root and install `./dist/cli/promptveil-1.3.3.tgz`. Windows users can use `npm.cmd` if PowerShell blocks the npm script. Update from a later release by changing both the tag and tarball version in the URL.
+For a development build, run `npm run build` from the repository root and install `./dist/cli/promptveil-1.3.4.tgz`. Windows users can use `npm.cmd` if PowerShell blocks the npm script. Update from a later release by changing both the tag and tarball version in the URL.
 
 ## Inspect a local file
 

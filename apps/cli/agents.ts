@@ -8,7 +8,7 @@ import { codex } from '../../adapters/codex/index.ts';
 import { cursor } from '../../adapters/cursor/index.ts';
 import { gemini } from '../../adapters/gemini/index.ts';
 import { antigravity } from '../../adapters/antigravity/index.ts';
-import { protect } from '../../packages/core/index.ts';
+import { isCredentialField, protect, redact } from '../../packages/core/index.ts';
 import { imageFormat } from '../../packages/core/image.ts';
 import { maxInlineImageBytes, protectInlineImage } from '../gateway/images.ts';
 
@@ -46,6 +46,79 @@ export function guard(agentName: string, body: string) {
     return adapter.block('PromptVeil could not verify this prompt.');
   }
   return adapter.block('PromptVeil flagged this prompt. Protect the input locally and resubmit.');
+}
+
+type ToolOutputResult = { flagged: boolean; failed: boolean; value: unknown };
+
+/** Scan model-bound tool output without ever echoing the original sensitive value. */
+function inspectToolOutput(value: unknown): ToolOutputResult {
+  let size = 0;
+  let flagged = false;
+  let failed = false;
+  const visit = (item: unknown, key = ''): unknown => {
+    if (typeof item === 'string') {
+      size += item.length;
+      if (size > 65_536) { failed = true; return '[PromptVeil withheld unverified tool output]'; }
+      const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+      if (isCredentialField(normalizedKey)) {
+        flagged = true;
+        return '[PV_REDACTED]';
+      }
+      const result = redact(item, { config: true });
+      if (result.status !== 'ok') {
+        failed = true;
+        return '[PromptVeil withheld unverified tool output]';
+      }
+      if (result.findings.length) flagged = true;
+      return result.sanitizedText;
+    }
+    if (Array.isArray(item)) return item.map(entry => visit(entry));
+    if (item && typeof item === 'object') {
+      const record = item as Record<string, unknown>;
+      const type = typeof record.type === 'string' ? record.type.toLowerCase() : '';
+      const mime = typeof record.mimeType === 'string' ? record.mimeType.toLowerCase() : '';
+      if (type === 'image' || mime.startsWith('image/') || record.isImage === true) failed = true;
+      return Object.fromEntries(Object.entries(record).map(([name, entry]) => [name, visit(entry, name)]));
+    }
+    return item;
+  };
+  const safe = visit(value);
+  if (failed) {
+    const withhold = (item: unknown): unknown => {
+      if (typeof item === 'string') return '[PromptVeil withheld unverified tool output]';
+      if (Array.isArray(item)) return item.map(withhold);
+      if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, entry]) => [key, withhold(entry)]));
+      return item;
+    };
+    return { flagged: true, failed: true, value: withhold(safe) };
+  }
+  return { flagged, failed: false, value: safe };
+}
+
+export function guardToolOutput(agentName: string, body: string) {
+  const name = agentName;
+  const fail = (message: string) => name === 'claude-code'
+    ? { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: message } }
+    : name === 'gemini'
+      ? { decision: 'deny', reason: message }
+      : { decision: 'block', reason: message };
+  try {
+    const event = JSON.parse(body);
+    const expected = name === 'gemini' ? 'AfterTool' : 'PostToolUse';
+    if (event?.hook_event_name !== expected) throw new Error();
+    const response = event.tool_response ?? event.tool_output;
+    if (response === undefined) throw new Error();
+    const inspected = inspectToolOutput(response);
+    if (!inspected.flagged) return {};
+    if (name === 'claude-code') {
+      return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: inspected.value } };
+    }
+    return fail(inspected.failed
+      ? 'PromptVeil withheld tool output it could not verify. Use a supported local scan before sharing it with the agent.'
+      : 'PromptVeil withheld tool output containing sensitive information. Protect the relevant text locally before continuing.');
+  } catch {
+    return fail('PromptVeil could not verify the tool output, so it was withheld.');
+  }
 }
 
 export async function guardCursorImages(body: string) {

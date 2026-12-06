@@ -4,12 +4,12 @@ import { parseArgs } from 'node:util';
 import { maxInput, protect, redact } from '../../packages/core/index.ts';
 import { gatewayPort, readBody, startGateway } from '../gateway/index.ts';
 import { renderRelayProfile } from '../../adapters/codex/index.ts';
-import { configure, guard, guardCursorImages } from './agents.ts';
+import { configure, guard, guardCursorImages, guardToolOutput } from './agents.ts';
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') {
-    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  protect-image --file INPUT --out OUTPUT.png\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  gateway\n  profile codex');
+    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  protect-image --file INPUT --out OUTPUT.png\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  hook claude-code|codex|gemini[-tool-output]\n  gateway\n  profile codex');
     return;
   }
   if (command === 'protect-image') {
@@ -19,9 +19,18 @@ async function main() {
   if (command === 'hook') {
     try {
       const body = await readBody(process.stdin);
-      console.log(JSON.stringify(args[0] === 'cursor' ? await guardCursorImages(body) : guard(args[0], body)));
+      const agent = args[0];
+      const result = agent?.endsWith('-tool-output')
+        ? guardToolOutput(agent.slice(0, -'-tool-output'.length), body)
+        : agent === 'cursor' ? await guardCursorImages(body) : guard(agent, body);
+      console.log(JSON.stringify(result));
     }
-    catch { console.log(JSON.stringify(guard(args[0], ''))); }
+    catch {
+      const agent = args[0];
+      console.log(JSON.stringify(agent?.endsWith('-tool-output')
+        ? guardToolOutput(agent.slice(0, -'-tool-output'.length), '')
+        : guard(agent, '')));
+    }
     return;
   }
   if (command === 'gateway' && args.length === 0) return startGateway();

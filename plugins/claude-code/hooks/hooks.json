@@ -6,6 +6,13 @@
           { "type": "command", "command": "promptveil hook claude-code", "timeout": 5, "onFailure": "block" }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "promptveil hook claude-code-tool-output", "timeout": 10, "onFailure": "block" }
+        ]
+      }
     ]
   }
 }

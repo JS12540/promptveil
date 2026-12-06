@@ -52,6 +52,22 @@ test('public GitHub marketplace entry points resolve packaged host manifests', (
   assert.deepEqual(read('hooks.json'), read('plugins/antigravity/hooks.json'));
 });
 
+test('file/tool output guards are installed only for hosts with a usable output-control contract', () => {
+  const claudeHooks = read('plugins/claude-code/hooks/hooks.json').hooks;
+  const codexHooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
+  const geminiHooks = read('plugins/gemini/hooks/hooks.json').hooks;
+  for (const [events, eventName, agent] of [
+    [claudeHooks, 'PostToolUse', 'claude-code-tool-output'],
+    [codexHooks, 'PostToolUse', 'codex-tool-output'],
+    [geminiHooks, 'AfterTool', 'gemini-tool-output'],
+  ] as const) {
+    assert.ok(Array.isArray(events[eventName]));
+    const command = events[eventName][0].hooks[0].command;
+    assert.ok(command.includes('promptveil hook ' + agent));
+  }
+  assert.deepEqual(read('hooks/hooks.json'), read('plugins/gemini/hooks/hooks.json'));
+});
+
 test('plugin hook contracts keep sensitive prompt text out of returned values', () => {
   const sensitive = 'Customer ID: 48372651';
   for (const { agent, hook, envelope, denyKey, deny } of fixtures) {
@@ -91,5 +107,28 @@ test('packaged shell commands run the local CLI and produce host-specific error 
     } else {
       assert.ok(hook.failClosed || hook.onFailure === 'block', agent);
     }
+  }
+});
+
+test('packaged post-tool hooks shield synthetic sensitive output using each host response contract', { skip: !existsSync(shell) }, t => {
+  const bin = mkdtempSync(join(tmpdir(), 'promptveil-output-plugin-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
+  const hooks = [
+    { agent: 'claude-code-tool-output', hook: read('plugins/claude-code/hooks/hooks.json').hooks.PostToolUse[0].hooks[0],
+      event: 'PostToolUse', expect: '[PV_REDACTED]' },
+    { agent: 'codex-tool-output', hook: read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks.PostToolUse[0].hooks[0],
+      event: 'PostToolUse', expect: 'block' },
+    { agent: 'gemini-tool-output', hook: read('plugins/gemini/hooks/hooks.json').hooks.AfterTool[0].hooks[0],
+      event: 'AfterTool', expect: 'deny' },
+  ];
+  for (const item of hooks) {
+    const input = JSON.stringify({ hook_event_name: item.event, tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=fixture-never-valid' }] } });
+    const result = spawnSync(shell, ['-c', `export PATH=${quote(bin)}:/usr/bin:/bin; ${item.hook.command}`], {
+      input, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' },
+    });
+    assert.equal(result.status, 0, item.agent);
+    assert.match(result.stdout, new RegExp(item.expect), item.agent);
+    assert.doesNotMatch(result.stdout + result.stderr, /fixture-never-valid/, item.agent);
   }
 });

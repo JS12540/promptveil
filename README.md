@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.3.3 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.3.4 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Install the CLI directly from the tagged GitHub release. End users do not need a source checkout or release folder. The versioned release URL becomes available once the tag is published. For a local development build, use `npm run build` from the repository root.
 
 ```bash
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.3/promptveil-1.3.3.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -225,7 +225,7 @@ Open the output and review it before attaching it to an AI chat or coding agent.
 
 ## Set up coding-agent guards
 
-Install the PromptVeil 1.3.3 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
+Install the PromptVeil 1.3.4 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
 
 | Host | Installation option |
 | --- | --- |
@@ -237,7 +237,9 @@ Install the PromptVeil 1.3.3 CLI from its tagged GitHub Release first. End users
 | Grok Build Terminal UI | [Import the GitHub repo in its marketplace](docs/agents.md#grok-build-terminal-ui) |
 | Grok Bot | [Protect text and images locally before sharing](docs/agents.md#grok-bot) |
 
-Use one hook installation method per host. The following direct installer remains available for Claude Code, Codex, Cursor, and Gemini CLI. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed command. Confirm behavior in the agent with a synthetic prompt after installation.
+Use one hook installation method per host. The marketplace integrations for Claude Code, Codex, and Gemini CLI also install a post-tool hook: Claude Code returns a redacted result, while Codex and Gemini CLI withhold a flagged result and give the agent a safe reason. This only changes what the model receives after a tool has run; it cannot undo reads or side effects. Cursor, Antigravity, and Grok integrations currently protect prompts only. See the [agent coverage and limits](docs/agents.md#what-happens-when-an-agent-reads-a-file).
+
+The direct `promptveil install` command remains a prompt-only guard for Claude Code, Codex, Cursor, and Gemini CLI. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed prompt hook. Confirm behavior in the agent with synthetic prompt and file-result checks after installing the marketplace integration.
 
 ### Claude Code
 
@@ -247,7 +249,7 @@ promptveil install claude-code --apply
 promptveil doctor claude-code
 ```
 
-PromptVeil installs `UserPromptSubmit` in `~/.claude/settings.json` or the configured `CLAUDE_CONFIG_DIR`. Restart Claude Code and review the hook under `/hooks`. Submit `Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.` using synthetic data. Expect a blocked submission. Protect the text with the CLI and submit the protected result. Remove with `promptveil uninstall claude-code --apply`. [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
+PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. The prompt hook blocks a flagged submission; the tool hook redacts supported text in the result before Claude sees it. Restart Claude Code and review both hooks under `/hooks`. The direct CLI installer configures only `UserPromptSubmit`. Submit the synthetic customer-support example and then ask Claude to inspect a synthetic service tree containing source and configuration files. Confirm any sensitive fields in tool output are replaced. Remove the marketplace plugin or, for the direct guard, run `promptveil uninstall claude-code --apply`. [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
 
 ### Codex
 
@@ -257,7 +259,7 @@ promptveil install codex --apply
 promptveil doctor codex
 ```
 
-PromptVeil installs `UserPromptSubmit` in `~/.codex/hooks.json` or the configured `CODEX_HOME`. Open interactive Codex, run `/hooks`, review the PromptVeil entry, and trust that exact definition. Submit the synthetic ID and expect it to be blocked. Remove with `promptveil uninstall codex --apply`. [Codex hook configuration and trust](https://learn.chatgpt.com/docs/hooks)
+PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, review and trust both PromptVeil entries. Prompt submission is blocked when flagged. A flagged file-read or command result is replaced with safe feedback before it reaches the model; Codex currently cannot pass a redacted replacement result through this hook. Use the CLI to protect content that the agent needs to inspect. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook configuration and trust](https://learn.chatgpt.com/docs/hooks)
 
 For an isolated **Codex relay** smoke test, run `node tests/e2e/codex.mjs` with Codex CLI **0.172.0**. It uses a mock upstream and needs a working loopback listener. For a live synthetic check:
 

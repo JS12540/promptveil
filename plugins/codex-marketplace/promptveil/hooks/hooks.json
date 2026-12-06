@@ -10,6 +10,17 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "promptveil hook codex-tool-output || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"PromptVeil could not verify tool output, so it was withheld.\"}'",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

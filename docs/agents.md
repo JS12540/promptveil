@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.3 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.4 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.3/promptveil-1.3.3.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz
 promptveil --help
 ```
 
@@ -19,14 +19,29 @@ Restart the agent after installation, review the installed hook, and run the syn
 
 | Host | End-user install route | Coverage |
 | --- | --- | --- |
-| [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text |
-| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text |
-| [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text |
-| [Cursor Agent Chat](#cursor-agent-chat) | Import the GitHub marketplace in Customize | Submitted prompt text and exposed local image paths |
-| [Google Antigravity](#google-antigravity) | Install the GitHub plugin | User text provided to the pre-invocation hook |
-| [Grok Build Terminal UI](#grok-build-terminal-ui) | Import the GitHub repo in its marketplace | Submitted prompt text |
+| [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; scans and redacts supported text in tool results before the model receives them |
+| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; scans tool results and withholds flagged or unverifiable results before the model receives them |
+| [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text; denies flagged or unverifiable tool results before the model receives them |
+| [Cursor Agent Chat](#cursor-agent-chat) | Import the GitHub marketplace in Customize | Submitted prompt text and exposed local image paths; tool-result rewriting is not supported |
+| [Google Antigravity](#google-antigravity) | Install the GitHub plugin | User text provided to the pre-invocation hook; post-tool events do not expose tool output |
+| [Grok Build Terminal UI](#grok-build-terminal-ui) | Import the GitHub repo in its marketplace | Submitted prompt text; tool-result coverage depends on the selected Grok surface and is not claimed |
 | [Other hook-capable agents](#other-hook-capable-agents) | Use a native PromptVeil guard if supported | Text exposed by that host’s hook |
 | [Grok Bot](#grok-bot) | Scan in the PromptVeil composer or CLI before sharing | Text and images explicitly scanned by the user |
+
+## What happens when an agent reads a file
+
+Prompt checks and tool-result checks are separate hooks. A prompt-only integration does not protect later reads. On supported clients, PromptVeil scans the model-facing result from file reads, shell commands, MCP tools, and other tools after the tool finishes but before the result is passed back to the model. This does not undo the read or any other tool side effect.
+
+| Host | File/tool result behavior | Practical limit |
+| --- | --- | --- |
+| Claude Code | Replaces supported result text with locally redacted text while keeping the tool response shape. | Output is already produced; files, commands, and network effects are not undone. Some cloud tools may ignore output replacement. |
+| Codex | Replaces a flagged result with a safe hook message; clean results continue. | Codex does not currently support rewriting a tool result to its redacted contents, so the agent must use the CLI or another approved path to inspect sanitized content. |
+| Gemini CLI | Denies the flagged result and returns a safe reason in its place. | The original tool still ran. Host-specific tools or versions must be verified. |
+| Cursor Agent Chat | No supported general result replacement is enabled. | `beforeReadFile` behavior and hook logging vary by Cursor version; verify the current client before relying on it. |
+| Antigravity | Prompt guard only. | Its documented `PostToolUse` event contains tool-call details and errors, not the returned tool output. |
+| Grok Build / Grok Bot | No general local read-result protection is claimed. | Hosted tools can redact results before a local hook sees them; some surfaces only allow MCP output replacement. Grok Bot server hooks require a public endpoint. |
+
+The tool-result check is local and value-free. If scanning fails, the supported output-control hooks withhold the result instead of returning the original. Images and binary tool results are treated as unverified; use PromptVeil’s image composer or CLI image workflow. No hook can guarantee that every coding agent, plugin, shell, remote tool, or future client routes all model-bound data through that hook.
 
 ## Claude Code
 
@@ -37,7 +52,7 @@ In Claude Code, add the public GitHub repository as a marketplace and install th
 /plugin install promptveil@promptveil
 ```
 
-Use Claude Code 2.1.295 or later for the failure-blocking hook behavior. Start a new session and inspect `UserPromptSubmit` under `/hooks`. Remove it with `/plugin uninstall promptveil@promptveil`. [Claude Code marketplace guide](https://code.claude.com/docs/en/plugin-marketplaces) · [Hook failure behavior](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)
+Use Claude Code 2.1.295 or later for the failure-blocking hook behavior. Start a new session and inspect `UserPromptSubmit` and `PostToolUse` under `/hooks`. Remove it with `/plugin uninstall promptveil@promptveil`. [Claude Code marketplace guide](https://code.claude.com/docs/en/plugin-marketplaces) · [Hook failure behavior](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)
 
 ## Codex
 
@@ -49,7 +64,7 @@ codex plugin add promptveil@promptveil
 codex plugin list
 ```
 
-Restart Codex, inspect the hook under `/hooks`, and trust the displayed command after reviewing it. Remove the plugin with `codex plugin remove promptveil@promptveil`; remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
+Restart Codex, inspect both `UserPromptSubmit` and `PostToolUse` under `/hooks`, and trust the displayed definitions after reviewing them. Remove the plugin with `codex plugin remove promptveil@promptveil`; remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
 
 ## Gemini CLI
 
@@ -60,7 +75,7 @@ gemini extensions install https://github.com/JS12540/promptveil --ref main
 gemini extensions list
 ```
 
-Restart Gemini CLI and verify the `BeforeAgent` hook with the synthetic prompt below. Update later with `gemini extensions update promptveil`; remove it with `gemini extensions uninstall promptveil`. [Gemini CLI install and update](https://geminicli.com/docs/extensions/reference/#manage-extensions) · [BeforeAgent protocol](https://geminicli.com/docs/hooks/reference/#beforeagent)
+Restart Gemini CLI and verify the `BeforeAgent` and `AfterTool` hooks with synthetic prompt and tool-result checks. Update later with `gemini extensions update promptveil`; remove it with `gemini extensions uninstall promptveil`. [Gemini CLI install and update](https://geminicli.com/docs/extensions/reference/#manage-extensions) · [Hook protocol](https://geminicli.com/docs/hooks/reference/)
 
 ## Cursor Agent Chat
 
@@ -123,7 +138,9 @@ promptveil doctor claude-code
 
 Send an ordinary synthetic prompt first, then try the fictional [customer-support example](quick-start.md#scan-your-first-prompt). The guard should stop the flagged submission. Protect the prompt with the CLI and submit the protected text. Hook execution, trust, and failure behavior depend on the host, so verify in the agent session you plan to use.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.3/promptveil-1.3.3.tgz` after a newer release is published.
+For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
+
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

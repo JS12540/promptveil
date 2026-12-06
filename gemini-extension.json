@@ -1,5 +1,5 @@
 {
   "name": "promptveil",
-  "version": "1.3.3",
-  "description": "Check Gemini CLI prompts locally for supported sensitive information."
+  "version": "1.3.4",
+  "description": "Protect Gemini CLI prompts and deny sensitive tool results before they reach the model."
 }

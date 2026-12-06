@@ -6,6 +6,7 @@
           {
             "type": "command",
             "command": "promptveil hook codex || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"PromptVeil could not run. Check the local CLI installation.\"}'",
+            "commandWindows": "promptveil.cmd hook codex",
             "timeout": 5
           }
         ]
@@ -17,6 +18,7 @@
           {
             "type": "command",
             "command": "promptveil hook codex-tool-output || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"PromptVeil could not verify tool output, so it was withheld.\"}'",
+            "commandWindows": "promptveil.cmd hook codex-tool-output",
             "timeout": 10
           }
         ]

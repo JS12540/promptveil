@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.6 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.7 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.6/promptveil-1.3.6.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.7/promptveil-1.3.7.tgz
 promptveil --help
 ```
 
@@ -63,6 +63,8 @@ codex plugin marketplace add JS12540/promptveil
 codex plugin add promptveil@promptveil
 codex plugin list
 ```
+
+On Windows, Codex uses the explicit `commandWindows` hook commands and invokes the npm `promptveil.cmd` shim. Keep the packaged CLI installed and on `PATH`; Windows does not run the POSIX `printf` fallback.
 
 After an update, refresh the repository marketplace and restart Codex:
 
@@ -146,7 +148,7 @@ Send an ordinary synthetic prompt first, then try the fictional [customer-suppor
 
 For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.6/promptveil-1.3.6.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.7/promptveil-1.3.7.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

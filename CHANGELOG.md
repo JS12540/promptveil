@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7
+
+- Use Codex's Windows-specific hook commands so PowerShell does not parse the POSIX fallback syntax.
+- Add regression coverage for the Windows hook command mapping.
+
 ## 1.3.6
 
 - Point the Cursor plugin manifest to its prompt hook configuration.

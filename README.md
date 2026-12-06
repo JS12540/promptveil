@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Version 1.3.6 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Version 1.3.7 is in preparation. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Install the CLI directly from the tagged GitHub release. End users do not need a source checkout or release folder. The versioned release URL becomes available once the tag is published. For a local development build, use `npm run build` from the repository root.
 
 ```bash
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.6/promptveil-1.3.6.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.7/promptveil-1.3.7.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -225,7 +225,7 @@ Open the output and review it before attaching it to an AI chat or coding agent.
 
 ## Set up coding-agent guards
 
-Install the PromptVeil 1.3.6 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
+Install the PromptVeil 1.3.7 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The CLI works on Windows, macOS, and Linux; the native hook installer requires macOS or Linux with a POSIX shell.
 
 | Host | Installation option |
 | --- | --- |

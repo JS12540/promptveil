@@ -60,6 +60,8 @@ test('Codex package uses the host-specific manifest so bundled hooks are discove
   const hooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
   assert.ok(Array.isArray(hooks.UserPromptSubmit));
   assert.ok(Array.isArray(hooks.PostToolUse));
+  assert.equal(hooks.UserPromptSubmit[0].hooks[0].commandWindows, 'promptveil.cmd hook codex');
+  assert.equal(hooks.PostToolUse[0].hooks[0].commandWindows, 'promptveil.cmd hook codex-tool-output');
 });
 
 test('each host plugin manifest resolves the hook file used by that integration', () => {
@@ -164,5 +166,26 @@ test('packaged post-tool hooks shield synthetic sensitive output using each host
     assert.equal(result.status, 0, item.agent);
     assert.match(result.stdout, new RegExp(item.expect), item.agent);
     assert.doesNotMatch(result.stdout + result.stderr, /fixture-never-valid/, item.agent);
+  }
+});
+
+test('Codex Windows hook overrides run through the npm command shim', { skip: !windows }, t => {
+  const bin = mkdtempSync(join(tmpdir(), 'promptveil-codex-windows-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'promptveil.cmd'), `@echo off\r\n"${process.execPath}" --experimental-strip-types "${cli}" %*\r\n`);
+  const hooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
+  const cases = [
+    { hook: hooks.UserPromptSubmit[0].hooks[0], body: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'password: synthetic-never-valid' }), expected: /"decision":"block"/ },
+    { hook: hooks.PostToolUse[0].hooks[0], body: JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=synthetic-never-valid' }] } }), expected: /"decision":"block"/ },
+  ];
+  for (const item of cases) {
+    const result = spawnSync('cmd.exe', ['/d', '/c', item.hook.commandWindows], {
+      input: item.body,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin};${process.env.PATH}`, NODE_NO_WARNINGS: '1' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, item.expected);
+    assert.doesNotMatch(result.stdout + result.stderr, /synthetic-never-valid/);
   }
 });

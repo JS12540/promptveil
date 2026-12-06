@@ -46,6 +46,8 @@ await assert.rejects(access(pluginRoot + 'plugins/codex-marketplace/promptveil/p
   'Codex package must not contain a portable root plugin.json that shadows its hook manifest.');
 assert.equal(JSON.parse(await readFile(pluginRoot + 'plugins/codex-marketplace/promptveil/.codex-plugin/plugin.json', 'utf8')).hooks,
   './hooks/hooks.json');
+assert.equal(JSON.parse(await readFile(pluginRoot + 'plugins/cursor/.cursor-plugin/plugin.json', 'utf8')).hooks,
+  './hooks/hooks.json');
 for (const file of [
   '.claude-plugin/marketplace.json',
   '.agents/plugins/marketplace.json',

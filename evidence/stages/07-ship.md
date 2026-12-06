@@ -30,3 +30,4 @@ See [PS-041](../sessions/PS-041.md) for public repository/marketplace installati
 - [Prepare 1.3.3 and verify release archives](../sessions/PS-044.md)
 - [Add local tool-result protection for Codex, Claude Code, and Gemini CLI; prepare 1.3.4](../sessions/PS-045.md). Local tests and archives passed; host installation, CI, release tagging, and publication remain pending.
 - [Fix Codex plugin hook discovery and prepare 1.3.5](../sessions/PS-046.md). Local tests and release archive checks passed; hosted CI and live Codex `/hooks` verification remain pending.
+- [Audit and fix hook discovery across agent packages; prepare 1.3.6](../sessions/PS-047.md). Local tests and release archive checks passed; live host UI checks remain pending.

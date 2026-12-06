@@ -62,6 +62,30 @@ test('Codex package uses the host-specific manifest so bundled hooks are discove
   assert.ok(Array.isArray(hooks.PostToolUse));
 });
 
+test('each host plugin manifest resolves the hook file used by that integration', () => {
+  const claudeManifest = read('plugins/claude-code/.claude-plugin/plugin.json');
+  assert.equal(claudeManifest.name, 'promptveil');
+  assert.ok(read('plugins/claude-code/hooks/hooks.json').hooks.UserPromptSubmit);
+  assert.ok(read('plugins/claude-code/hooks/hooks.json').hooks.PostToolUse);
+
+  const cursorManifest = read('plugins/cursor/.cursor-plugin/plugin.json');
+  assert.equal(cursorManifest.hooks, './hooks/hooks.json');
+  assert.ok(read('plugins/cursor/hooks/hooks.json').hooks.beforeSubmitPrompt);
+
+  const geminiManifest = read('plugins/gemini/gemini-extension.json');
+  assert.equal(geminiManifest.name, 'promptveil');
+  assert.ok(read('plugins/gemini/hooks/hooks.json').hooks.BeforeAgent);
+  assert.ok(read('plugins/gemini/hooks/hooks.json').hooks.AfterTool);
+
+  const antigravityManifest = read('plugins/antigravity/plugin.json');
+  assert.equal(antigravityManifest.name, 'promptveil');
+  assert.ok(read('plugins/antigravity/hooks.json')['promptveil-prompt-guard'].PreInvocation);
+
+  const grokManifest = read('plugins/grok-build/plugin.json');
+  assert.equal(grokManifest.name, 'promptveil');
+  assert.ok(read('plugins/grok-build/hooks/hooks.json').hooks.UserPromptSubmit);
+});
+
 test('file/tool output guards are installed only for hosts with a usable output-control contract', () => {
   const claudeHooks = read('plugins/claude-code/hooks/hooks.json').hooks;
   const codexHooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;

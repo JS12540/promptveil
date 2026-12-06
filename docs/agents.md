@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.5 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.6 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.5/promptveil-1.3.5.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.6/promptveil-1.3.6.tgz
 promptveil --help
 ```
 
@@ -91,7 +91,7 @@ In Cursor’s **Customize → Plugins** marketplace view, choose **Add Marketpla
 JS12540/promptveil
 ```
 
-Install **PromptVeil** from the imported marketplace, reload Cursor, then verify `beforeSubmitPrompt` in local Agent Chat. The hook checks prompt text and image paths Cursor exposes. Remove the plugin from **Customize**. Cursor organization settings may restrict importing repositories or running plugin hooks. [Cursor marketplace import](https://docs.grok.com/build/agents-window/plugins#add-a-team-marketplace) · [Cursor hook contract](https://docs.grok.com/build/agents-window/hooks#beforesubmitprompt)
+Install **PromptVeil** from the imported marketplace, enable **Include Third-Party Plugins, Skills, and Other Configs** in Cursor if plugin hooks are disabled, then reload Cursor and verify `beforeSubmitPrompt` in local Agent Chat. The plugin manifest explicitly points to `hooks/hooks.json`. The hook checks prompt text and image paths Cursor exposes. Remove the plugin from **Customize**. Cursor organization settings may restrict importing repositories or running plugin hooks. [Cursor marketplace import](https://docs.grok.com/build/agents-window/plugins#add-a-team-marketplace) · [Cursor hook contract](https://docs.grok.com/build/agents-window/hooks#beforesubmitprompt)
 
 ## Google Antigravity
 
@@ -146,7 +146,7 @@ Send an ordinary synthetic prompt first, then try the fictional [customer-suppor
 
 For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.5/promptveil-1.3.5.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.6/promptveil-1.3.6.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

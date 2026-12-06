@@ -1,7 +1,8 @@
 {
   "name": "promptveil",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "description": "Check prompts and exposed local image attachments before submission in Cursor Agent Chat.",
+  "hooks": "./hooks/hooks.json",
   "author": {
     "name": "PromptVeil"
   }

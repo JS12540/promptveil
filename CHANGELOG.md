@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6
+
+- Point the Cursor plugin manifest to its prompt hook configuration.
+- Add packaging regression checks across all maintained agent integrations.
+
 ## 1.3.5
 
 - Use Codex's host-specific plugin manifest so bundled prompt and tool-result hooks are discoverable.

@@ -2,7 +2,6 @@ import { readFile, lstat, mkdir, writeFile, rename, unlink, open } from 'node:fs
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { claudeCode } from '../../adapters/claude-code/index.ts';
 import { codex } from '../../adapters/codex/index.ts';
 import { cursor } from '../../adapters/cursor/index.ts';
@@ -21,9 +20,35 @@ function agent(name: string): keyof typeof adapters {
 
 const eventNames = { 'claude-code': 'UserPromptSubmit', codex: 'UserPromptSubmit', cursor: 'beforeSubmitPrompt', gemini: 'BeforeAgent' };
 
-function quote(value: string) {
-  if (/[\r\n\0]/.test(value)) throw new Error('Unsupported executable path.');
-  return "'" + value.replaceAll("'", "'\\''") + "'";
+function safeHookFailure(agentName: string) {
+  if (agentName === 'cursor') return cursor.block('PromptVeil could not verify this prompt.');
+  if (agentName === 'gemini' || agentName === 'gemini-tool-output') return gemini.block('PromptVeil could not verify this content, so it was withheld.');
+  if (agentName === 'antigravity') return antigravity.block('PromptVeil could not verify this prompt.');
+  if (agentName === 'claude-code-tool-output') {
+    return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: 'PromptVeil could not verify this tool result, so it was withheld.' } };
+  }
+  return { decision: 'block', reason: 'PromptVeil could not verify this content, so it was withheld.' };
+}
+
+/**
+ * Build one shell-neutral Node launcher for host hook command fields. Node is
+ * required by the CLI itself; it locates npm's platform-specific shim, invokes
+ * it with stdin unchanged, and emits only a value-free host denial if startup
+ * or output validation fails. The command string contains no shell operators.
+ */
+export function portableHookCommand(agentName: string, managed = false) {
+  const alias = agentName;
+  const args = ['hook', agentName, ...(managed ? ['--promptveil-managed'] : [])];
+  const failure = Buffer.from(JSON.stringify(safeHookFailure(alias))).toString('base64');
+  const argsLiteral = `[${args.map(value => `'${value}'`).join(',')}]`;
+  const script = `const c=require('node:child_process'),f=require('node:fs'),p=require('node:path'),w=process.platform==='win32';let b,r;for(const d of(process.env.PATH||'').split(p.delimiter)){const q=p.join(d,w?'promptveil.cmd':'promptveil');try{if(f.statSync(q).isFile()){b=q;break}}catch{}}try{if(b)r=c.spawnSync(b,${argsLiteral},{input:f.readFileSync(0),encoding:'utf8',shell:w,windowsHide:true})}catch{}let ok=false;if(r&&!r.error&&r.status===0){try{JSON.parse(r.stdout);ok=true}catch{}}process.stdout.write(ok?r.stdout:Buffer.from('${failure}','base64').toString())`;
+  if (/[\r\n\0"$`]/.test(script)) throw new Error('Unsafe hook launcher command.');
+  return `node -e "${script}"`;
+}
+
+export function nativeHookCommand(agentName: string, _platform = process.platform) {
+  const name = agent(agentName);
+  return portableHookCommand(name, true);
 }
 
 export function guard(agentName: string, body: string) {
@@ -169,7 +194,6 @@ export async function guardCursorImages(body: string) {
 }
 
 export async function configure(agentName: string, action: 'install' | 'uninstall' | 'doctor', apply: boolean) {
-  if (process.platform === 'win32') throw new Error('Native installer requires a POSIX shell. The CLI and gateway support Windows.');
   const name = agent(agentName);
   const adapter = adapters[name];
   const configHome = name === 'codex' ? process.env.CODEX_HOME : name === 'claude-code' ? process.env.CLAUDE_CONFIG_DIR : undefined;
@@ -178,11 +202,13 @@ export async function configure(agentName: string, action: 'install' | 'uninstal
   const path = configHome
     ? join(configHome, name === 'codex' ? 'hooks.json' : 'settings.json')
     : join((name === 'gemini' && process.env.GEMINI_CLI_HOME) || homedir(), adapter.config);
-  const cli = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './index.ts' : './index.js', import.meta.url));
-  const command = [process.execPath, '--experimental-strip-types', cli, 'hook', name, '--promptveil-managed'].map(quote).join(' ');
-  const marker = ` ${quote('--promptveil-managed')}`;
-  const owns = (hook: { command?: string }) => typeof hook.command === 'string' && hook.command.endsWith(marker);
-  const handler = { type: 'command', command, timeout: name === 'gemini' ? 5000 : isCursor ? 22 : 5 };
+  const command = nativeHookCommand(name);
+  const owns = (hook: { command?: string }) => typeof hook.command === 'string' && hook.command.includes("'--promptveil-managed'");
+  const handler = {
+    type: 'command', command,
+    ...(name === 'codex' ? { commandWindows: 'promptveil.cmd hook codex --promptveil-managed' } : {}),
+    timeout: name === 'gemini' ? 5000 : isCursor ? 22 : 5,
+  };
   let original: string | undefined;
   try {
     if (!(await lstat(path)).isFile()) throw new Error();

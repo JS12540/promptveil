@@ -1,7 +1,9 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "promptveil",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "Check Grok Build Terminal UI prompts locally before submission.",
-  "author": { "name": "PromptVeil" }
+  "author": {
+    "name": "PromptVeil"
+  }
 }

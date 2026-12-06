@@ -4,7 +4,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "promptveil hook antigravity || printf '%s\\n' '{\"terminationBehavior\":\"terminate\",\"injectSteps\":[{\"errorMessage\":{\"userMessage\":\"PromptVeil could not run. Check the local CLI installation.\"}}]}'",
+        "command": "node -e \"const c=require('node:child_process'),f=require('node:fs'),p=require('node:path'),w=process.platform==='win32';let b,r;for(const d of(process.env.PATH||'').split(p.delimiter)){const q=p.join(d,w?'promptveil.cmd':'promptveil');try{if(f.statSync(q).isFile()){b=q;break}}catch{}}try{if(b)r=c.spawnSync(b,['hook','antigravity'],{input:f.readFileSync(0),encoding:'utf8',shell:w,windowsHide:true})}catch{}let ok=false;if(r&&!r.error&&r.status===0){try{JSON.parse(r.stdout);ok=true}catch{}}process.stdout.write(ok?r.stdout:Buffer.from('eyJ0ZXJtaW5hdGlvbkJlaGF2aW9yIjoidGVybWluYXRlIiwiaW5qZWN0U3RlcHMiOlt7ImVycm9yTWVzc2FnZSI6eyJ1c2VyTWVzc2FnZSI6IlByb21wdFZlaWwgY291bGQgbm90IHZlcmlmeSB0aGlzIHByb21wdC4ifX1dfQ==','base64').toString())\"",
         "timeout": 5
       }
     ]

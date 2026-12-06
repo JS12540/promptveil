@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { access, readFile, stat } from 'node:fs/promises';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+const { version: extensionVersion } = JSON.parse(await readFile('apps/extension/package.json', 'utf8'));
 const files = new Map([
   ['extension.zip', 'dist/extension.zip'],
   ['site.zip', 'dist/site.zip'],
@@ -26,7 +27,7 @@ for (const entry of hashes) {
 const manifest = JSON.parse(await readFile('dist/extension/manifest.json', 'utf8'));
 assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'offscreen', 'scripting', 'sidePanel']);
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.version, version);
+assert.equal(manifest.version, extensionVersion);
 const pluginRoot = 'dist/agent-plugins/';
 for (const file of [
   'plugins/claude-code/.claude-plugin/plugin.json',

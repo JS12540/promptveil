@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { guard, guardToolOutput } from '../apps/cli/agents.ts';
+import { guard, guardToolOutput, nativeHookCommand } from '../apps/cli/agents.ts';
 
 const cli = fileURLToPath(new URL('../apps/cli/index.ts', import.meta.url));
 function run(args: string[], input = '', env = process.env) {
@@ -93,7 +93,14 @@ test('post-tool hooks withhold malformed, oversized, and image tool results with
   assert.match(JSON.stringify(image), /withheld/);
 });
 
-test('installer previews, applies idempotently, and preserves unrelated hooks', { skip: process.platform === 'win32' }, t => {
+test('native hook command uses one portable Node launcher on every platform', () => {
+  for (const [agent, platform] of [['claude-code', 'linux'], ['gemini', 'darwin'], ['codex', 'win32']] as const) {
+    assert.equal(nativeHookCommand(agent, platform), nativeHookCommand(agent));
+    assert.match(nativeHookCommand(agent, platform), /^node -e "/);
+  }
+});
+
+test('installer previews, applies idempotently, and preserves unrelated hooks on every OS', t => {
   const temp = mkdtempSync(join(tmpdir(), 'promptveil-agent-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const config = join(temp, 'hooks.json');
@@ -118,7 +125,7 @@ test('installer previews, applies idempotently, and preserves unrelated hooks', 
   assert.deepEqual(JSON.parse(readFileSync(config, 'utf8')), existing);
 });
 
-test('installer leaves malformed config untouched', { skip: process.platform === 'win32' }, t => {
+test('installer leaves malformed config untouched on every OS', t => {
   const temp = mkdtempSync(join(tmpdir(), 'promptveil-invalid-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const config = join(temp, 'hooks.json');
@@ -137,14 +144,14 @@ test('Cursor hook returns the native allow and deny responses without exposing p
   assert.match(JSON.stringify(guard('cursor', '{')), /"continue":false/);
 });
 
-test('Cursor installer preserves existing array hooks and removes only its own entry', { skip: process.platform === 'win32' }, t => {
+test('Cursor installer preserves existing array hooks and removes only its own entry on every OS', t => {
   const home = mkdtempSync(join(tmpdir(), 'promptveil-cursor-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(join(home, '.cursor'));
   const config = join(home, '.cursor', 'hooks.json');
   const original = { version: 1, hooks: { beforeSubmitPrompt: [{ command: './other-hook' }], stop: [{ command: './stop-hook' }] } };
   writeFileSync(config, JSON.stringify(original));
-  const env = { ...process.env, HOME: home };
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
   assert.match(run(['install', 'cursor'], '', env).stdout, /Preview.*beforeSubmitPrompt/);
   assert.deepEqual(JSON.parse(readFileSync(config, 'utf8')), original);
   assert.equal(run(['install', 'cursor', '--apply'], '', env).status, 0);
@@ -152,6 +159,7 @@ test('Cursor installer preserves existing array hooks and removes only its own e
   const installed = JSON.parse(readFileSync(config, 'utf8'));
   assert.deepEqual(installed.hooks.beforeSubmitPrompt[0], original.hooks.beforeSubmitPrompt[0]);
   assert.equal(installed.hooks.beforeSubmitPrompt[1].failClosed, true);
+  assert.equal(installed.hooks.beforeSubmitPrompt[1].command, nativeHookCommand('cursor'));
   assert.deepEqual(installed.hooks.stop, original.hooks.stop);
   assert.match(run(['doctor', 'cursor'], '', env).stdout, /configured/i);
   assert.equal(run(['uninstall', 'cursor', '--apply'], '', env).status, 0);
@@ -171,7 +179,7 @@ test('every installed adapter denies labeled credentials and PII before prompt s
   }
 });
 
-test('Gemini installer preserves settings and executes the command using the BeforeAgent protocol', { skip: process.platform === 'win32' }, t => {
+test('Gemini installer preserves settings and uses the platform CLI shim for BeforeAgent', t => {
   const home = mkdtempSync(join(tmpdir(), 'promptveil-gemini-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(join(home, '.gemini'));
@@ -187,13 +195,7 @@ test('Gemini installer preserves settings and executes the command using the Bef
   assert.deepEqual(installed.hooks.BeforeAgent[0], original.hooks.BeforeAgent[0]);
   const { command, timeout } = installed.hooks.BeforeAgent[1].hooks[0];
   assert.equal(timeout, 5000);
-  const result = spawnSync('/bin/sh', ['-c', command], {
-    input: JSON.stringify({ hook_event_name: 'BeforeAgent', prompt: 'ACME_API_KEY=fixture-never-valid' }),
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0);
-  assert.equal(JSON.parse(result.stdout).decision, 'deny');
-  assert.doesNotMatch(result.stdout, /fixture-never-valid/);
+  assert.equal(command, nativeHookCommand('gemini'));
   assert.equal(run(['uninstall', 'gemini', '--apply'], '', env).status, 0);
   assert.deepEqual(JSON.parse(readFileSync(config, 'utf8')), original);
 });

@@ -1,7 +1,11 @@
 {
   "hooks": {
     "beforeSubmitPrompt": [
-      { "command": "promptveil hook cursor", "timeout": 22, "failClosed": true }
+      {
+        "command": "node -e \"const c=require('node:child_process'),f=require('node:fs'),p=require('node:path'),w=process.platform==='win32';let b,r;for(const d of(process.env.PATH||'').split(p.delimiter)){const q=p.join(d,w?'promptveil.cmd':'promptveil');try{if(f.statSync(q).isFile()){b=q;break}}catch{}}try{if(b)r=c.spawnSync(b,['hook','cursor'],{input:f.readFileSync(0),encoding:'utf8',shell:w,windowsHide:true})}catch{}let ok=false;if(r&&!r.error&&r.status===0){try{JSON.parse(r.stdout);ok=true}catch{}}process.stdout.write(ok?r.stdout:Buffer.from('eyJjb250aW51ZSI6ZmFsc2UsInVzZXJfbWVzc2FnZSI6IlByb21wdFZlaWwgY291bGQgbm90IHZlcmlmeSB0aGlzIHByb21wdC4ifQ==','base64').toString())\"",
+        "timeout": 22,
+        "failClosed": true
+      }
     ]
   }
 }

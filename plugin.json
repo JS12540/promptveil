@@ -2,9 +2,12 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "promptveil",
   "displayName": "PromptVeil",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "Check Antigravity prompt text locally before model invocation.",
-  "author": { "name": "PromptVeil", "url": "https://promptveil.vercel.app/" },
+  "author": {
+    "name": "PromptVeil",
+    "url": "https://promptveil.vercel.app/"
+  },
   "homepage": "https://promptveil.vercel.app/",
   "repository": "https://github.com/JS12540/promptveil",
   "license": "Apache-2.0",

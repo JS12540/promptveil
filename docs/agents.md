@@ -1,17 +1,17 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.7 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.8 is the documented package version; the public CLI tarball is available after its GitHub release is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
-Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
+Agent plugins use a small Node launcher to find and run the installed PromptVeil CLI, passing the hook input through stdin. If Node or the CLI is unavailable, the launcher returns a value-free block response. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.7/promptveil-1.3.7.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.8/promptveil-1.3.8.tgz
 promptveil --help
 ```
 
-On Windows PowerShell, use `npm.cmd` if PowerShell blocks the npm script. The CLI works on Windows, macOS, and Linux. Native hook installation through `promptveil install` requires macOS or Linux with a POSIX shell. Agent plugin hooks can call the installed CLI on Windows when that host supports the plugin.
+On Windows PowerShell, use `npm.cmd` if PowerShell blocks the npm script. The launcher is shell-neutral and resolves the npm shim on Windows, macOS, and Linux. Codex uses its documented Windows-specific command field to invoke `promptveil.cmd` directly because Codex wraps Windows hook commands through `cmd.exe`. The native `promptveil install` command also supports Windows, macOS, and Linux.
 
 ## Choose one agent installation
 
@@ -64,7 +64,7 @@ codex plugin add promptveil@promptveil
 codex plugin list
 ```
 
-On Windows, Codex uses the explicit `commandWindows` hook commands and invokes the npm `promptveil.cmd` shim. Keep the packaged CLI installed and on `PATH`; Windows does not run the POSIX `printf` fallback.
+On Windows, Codex uses its explicit `commandWindows` entries and invokes the npm `promptveil.cmd` shim directly because Codex runs Windows hook commands through `cmd.exe`. On macOS and Linux, the hook launcher locates the CLI shim and returns a value-free block response if it cannot start or validate the hook output. Keep the installed CLI on `PATH` on every platform.
 
 After an update, refresh the repository marketplace and restart Codex:
 
@@ -129,7 +129,7 @@ On Windows PowerShell, use a quoted string piped to `promptveil protect`. For im
 
 ## Install a native guard
 
-For Claude Code, Codex, Cursor, or Gemini CLI, the native installer can add a hook to your user configuration while preserving existing hooks. It requires macOS or Linux with a POSIX shell. Preview before applying:
+For Claude Code, Codex, Cursor, or Gemini CLI, the native installer can add a hook to your user configuration while preserving existing hooks. It works on Windows, macOS, and Linux. Preview before applying:
 
 ```sh
 promptveil install claude-code
@@ -150,7 +150,7 @@ Send an ordinary synthetic prompt first, then try the fictional [customer-suppor
 
 For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.7/promptveil-1.3.7.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.8/promptveil-1.3.8.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

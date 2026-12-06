@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.8
+
+- Replace POSIX-only fallbacks with portable Node hook launchers that return a value-free denial when they cannot start or validate CLI output.
+- Enable the native hook installer on Windows and keep Codex on a simple Windows command to avoid its `cmd.exe` embedded-quote failure.
+- Add Windows PowerShell and CLI-missing regression coverage for all maintained prompt hook packages.
+
 ## 1.3.7
 
 - Use Codex's Windows-specific hook commands so PowerShell does not parse the POSIX fallback syntax.

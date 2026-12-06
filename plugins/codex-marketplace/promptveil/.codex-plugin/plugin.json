@@ -1,6 +1,6 @@
 {
   "name": "promptveil",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "Protect Codex prompts and withhold sensitive tool results before they reach the model.",
   "hooks": "./hooks/hooks.json"
 }

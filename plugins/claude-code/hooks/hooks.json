@@ -3,14 +3,24 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "promptveil hook claude-code", "timeout": 5, "onFailure": "block" }
+          {
+            "type": "command",
+            "command": "node -e \"const c=require('node:child_process'),f=require('node:fs'),p=require('node:path'),w=process.platform==='win32';let b,r;for(const d of(process.env.PATH||'').split(p.delimiter)){const q=p.join(d,w?'promptveil.cmd':'promptveil');try{if(f.statSync(q).isFile()){b=q;break}}catch{}}try{if(b)r=c.spawnSync(b,['hook','claude-code'],{input:f.readFileSync(0),encoding:'utf8',shell:w,windowsHide:true})}catch{}let ok=false;if(r&&!r.error&&r.status===0){try{JSON.parse(r.stdout);ok=true}catch{}}process.stdout.write(ok?r.stdout:Buffer.from('eyJkZWNpc2lvbiI6ImJsb2NrIiwicmVhc29uIjoiUHJvbXB0VmVpbCBjb3VsZCBub3QgdmVyaWZ5IHRoaXMgY29udGVudCwgc28gaXQgd2FzIHdpdGhoZWxkLiJ9','base64').toString())\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
         ]
       }
     ],
     "PostToolUse": [
       {
         "hooks": [
-          { "type": "command", "command": "promptveil hook claude-code-tool-output", "timeout": 10, "onFailure": "block" }
+          {
+            "type": "command",
+            "command": "node -e \"const c=require('node:child_process'),f=require('node:fs'),p=require('node:path'),w=process.platform==='win32';let b,r;for(const d of(process.env.PATH||'').split(p.delimiter)){const q=p.join(d,w?'promptveil.cmd':'promptveil');try{if(f.statSync(q).isFile()){b=q;break}}catch{}}try{if(b)r=c.spawnSync(b,['hook','claude-code-tool-output'],{input:f.readFileSync(0),encoding:'utf8',shell:w,windowsHide:true})}catch{}let ok=false;if(r&&!r.error&&r.status===0){try{JSON.parse(r.stdout);ok=true}catch{}}process.stdout.write(ok?r.stdout:Buffer.from('eyJob29rU3BlY2lmaWNPdXRwdXQiOnsiaG9va0V2ZW50TmFtZSI6IlBvc3RUb29sVXNlIiwidXBkYXRlZFRvb2xPdXRwdXQiOiJQcm9tcHRWZWlsIGNvdWxkIG5vdCB2ZXJpZnkgdGhpcyB0b29sIHJlc3VsdCwgc28gaXQgd2FzIHdpdGhoZWxkLiJ9fQ==','base64').toString())\"",
+            "timeout": 10,
+            "onFailure": "block"
+          }
         ]
       }
     ]

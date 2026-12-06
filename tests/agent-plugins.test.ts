@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { portableHookCommand } from '../apps/cli/agents.ts';
 
 const cli = fileURLToPath(new URL('../apps/cli/index.ts', import.meta.url));
 const windows = process.platform === 'win32';
@@ -26,13 +27,13 @@ const fixtures = [
   { agent: 'claude-code', hook: read(claude.source + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
     envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
   { agent: 'codex', hook: read('plugins/codex-marketplace/' + codex.source.path + '/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
-    envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block', fallback: true },
+    envelope: { hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
   { agent: 'gemini', hook: read('hooks/hooks.json').hooks.BeforeAgent[0].hooks[0],
-    envelope: { hook_event_name: 'BeforeAgent' }, denyKey: 'decision', deny: 'deny', fallback: true },
+    envelope: { hook_event_name: 'BeforeAgent' }, denyKey: 'decision', deny: 'deny' },
   { agent: 'cursor', hook: read('plugins/cursor/hooks/hooks.json').hooks.beforeSubmitPrompt[0],
     envelope: { attachments: [] }, denyKey: 'continue', deny: false },
   { agent: 'antigravity', hook: read('hooks.json')['promptveil-prompt-guard'].PreInvocation[0],
-    envelope: { hookEventName: 'PreInvocation' }, denyKey: 'terminationBehavior', deny: 'terminate', fallback: true },
+    envelope: { hookEventName: 'PreInvocation' }, denyKey: 'terminationBehavior', deny: 'terminate' },
   { agent: 'grok-build', hook: read('plugins/grok-build/hooks/hooks.json').hooks.UserPromptSubmit[0].hooks[0],
     envelope: { hookEventName: 'user_prompt_submit', hook_event_name: 'UserPromptSubmit' }, denyKey: 'decision', deny: 'block' },
 ];
@@ -60,8 +61,10 @@ test('Codex package uses the host-specific manifest so bundled hooks are discove
   const hooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
   assert.ok(Array.isArray(hooks.UserPromptSubmit));
   assert.ok(Array.isArray(hooks.PostToolUse));
-  assert.equal(hooks.UserPromptSubmit[0].hooks[0].commandWindows, 'promptveil.cmd hook codex');
-  assert.equal(hooks.PostToolUse[0].hooks[0].commandWindows, 'promptveil.cmd hook codex-tool-output');
+  assert.equal(hooks.UserPromptSubmit[0].hooks[0].command, portableHookCommand('codex'));
+  assert.equal(hooks.UserPromptSubmit[0].hooks[0].commandWindows, 'promptveil.cmd hook codex --promptveil-managed');
+  assert.equal(hooks.PostToolUse[0].hooks[0].command, portableHookCommand('codex-tool-output'));
+  assert.equal(hooks.PostToolUse[0].hooks[0].commandWindows, 'promptveil.cmd hook codex-tool-output --promptveil-managed');
 });
 
 test('each host plugin manifest resolves the hook file used by that integration', () => {
@@ -99,7 +102,7 @@ test('file/tool output guards are installed only for hosts with a usable output-
   ] as const) {
     assert.ok(Array.isArray(events[eventName]));
     const command = events[eventName][0].hooks[0].command;
-    assert.ok(command.includes('promptveil hook ' + agent));
+    assert.equal(command, portableHookCommand(agent));
   }
   assert.deepEqual(read('hooks/hooks.json'), read('plugins/gemini/hooks/hooks.json'));
 });
@@ -107,7 +110,7 @@ test('file/tool output guards are installed only for hosts with a usable output-
 test('plugin hook contracts keep sensitive prompt text out of returned values', () => {
   const sensitive = 'Customer ID: 48372651';
   for (const { agent, hook, envelope, denyKey, deny } of fixtures) {
-    assert.ok(hook.command.startsWith('promptveil hook ' + agent));
+    assert.equal(hook.command, portableHookCommand(agent));
     const field = agent === 'antigravity' ? 'lastUserInput' : 'prompt';
     for (const [input, expected] of [
       [JSON.stringify({ ...envelope, [field]: 'Outline the text fixture.' }), agent === 'cursor' ? true : undefined],
@@ -124,32 +127,36 @@ test('plugin hook contracts keep sensitive prompt text out of returned values', 
   }
 });
 
-test('packaged shell commands run the local CLI and produce host-specific error decisions', { skip: !existsSync(shell) }, t => {
+test('packaged hook commands launch safely on this platform and deny if the CLI is missing', { skip: !existsSync(shell) }, t => {
   const bin = mkdtempSync(join(tmpdir(), 'promptveil-plugin-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
-  for (const { agent, hook, envelope, denyKey, deny, fallback } of fixtures) {
+  if (windows) writeFileSync(join(bin, 'promptveil.cmd'), `@echo off\r\n"${process.execPath}" --experimental-strip-types "${cli}" %*\r\n`);
+  else writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
+  for (const { agent, hook, envelope, denyKey, deny } of fixtures) {
+    assert.equal(hook.command, portableHookCommand(agent));
+    assert.match(hook.command, /^node -e "/);
+    assert.doesNotMatch(hook.command, /\|\|\s*printf/);
     const input = JSON.stringify({ ...envelope, [agent === 'antigravity' ? 'lastUserInput' : 'prompt']: 'Customer ID: 48372651' });
-    const run = (path: string) => spawnSync(shell, ['-c', `export PATH=${path}; ${hook.command}`], {
+    const nodeDir = quote(dirname(process.execPath));
+    const run = (path: string) => spawnSync(shell, ['-c', `export PATH=${path}:${nodeDir}:/usr/bin:/bin; ${hook.command}`], {
       input, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' },
     });
-    const result = run(quote(bin) + ':/usr/bin:/bin');
+    const result = run(quote(posix(bin)));
     assert.equal(result.status, 0, agent);
     assert.equal(JSON.parse(result.stdout)[denyKey], deny, agent);
-    if (fallback) {
-      const missing = run(quote(join(bin, 'missing')));
-      assert.equal(missing.status, 0, agent);
-      assert.equal(JSON.parse(missing.stdout)[denyKey], deny, agent);
-    } else {
-      assert.ok(hook.failClosed || hook.onFailure === 'block', agent);
-    }
+    assert.match(hook.command, /Buffer\.from\('[A-Za-z0-9+/=]+','base64'\)/, agent);
+    const missing = run(quote(posix(join(bin, 'missing'))));
+    assert.equal(missing.status, 0, agent);
+    assert.equal(JSON.parse(missing.stdout)[denyKey], deny, agent);
+    assert.doesNotMatch(missing.stdout + missing.stderr, /48372651/);
   }
 });
 
 test('packaged post-tool hooks shield synthetic sensitive output using each host response contract', { skip: !existsSync(shell) }, t => {
   const bin = mkdtempSync(join(tmpdir(), 'promptveil-output-plugin-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
+  if (windows) writeFileSync(join(bin, 'promptveil.cmd'), `@echo off\r\n"${process.execPath}" --experimental-strip-types "${cli}" %*\r\n`);
+  else writeFileSync(join(bin, 'promptveil'), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`, { mode: 0o700 });
   const hooks = [
     { agent: 'claude-code-tool-output', hook: read('plugins/claude-code/hooks/hooks.json').hooks.PostToolUse[0].hooks[0],
       event: 'PostToolUse', expect: '[PV_REDACTED]' },
@@ -160,7 +167,7 @@ test('packaged post-tool hooks shield synthetic sensitive output using each host
   ];
   for (const item of hooks) {
     const input = JSON.stringify({ hook_event_name: item.event, tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=fixture-never-valid' }] } });
-    const result = spawnSync(shell, ['-c', `export PATH=${quote(bin)}:/usr/bin:/bin; ${item.hook.command}`], {
+    const result = spawnSync(shell, ['-c', `export PATH=${quote(posix(bin))}:${quote(dirname(process.execPath))}:/usr/bin:/bin; ${item.hook.command}`], {
       input, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' },
     });
     assert.equal(result.status, 0, item.agent);
@@ -187,5 +194,31 @@ test('Codex Windows hook overrides run through the npm command shim', { skip: !w
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, item.expected);
     assert.doesNotMatch(result.stdout + result.stderr, /synthetic-never-valid/);
+  }
+});
+
+test('portable hook launchers run in Windows PowerShell and return safe denials when the CLI is missing', { skip: !windows }, t => {
+  const bin = mkdtempSync(join(tmpdir(), 'promptveil-powershell-hooks-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'promptveil.cmd'), `@echo off\r\n"${process.execPath}" --experimental-strip-types "${cli}" %*\r\n`);
+  const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const nodeDir = dirname(process.execPath);
+  for (const { agent, hook, envelope, denyKey, deny } of fixtures) {
+    const body = JSON.stringify({ ...envelope, [agent === 'antigravity' ? 'lastUserInput' : 'prompt']: 'Customer ID: 48372651' });
+    const env = { ...process.env, PATH: `${bin};${nodeDir};${process.env.SystemRoot}\\System32`, NODE_NO_WARNINGS: '1' };
+    const result = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', hook.command], {
+      input: body, encoding: 'utf8', env,
+    });
+    assert.equal(result.status, 0, `${agent}: ${result.error?.message ?? result.stderr}`);
+    assert.equal(JSON.parse(result.stdout)[denyKey], deny, agent);
+    assert.doesNotMatch(result.stdout + result.stderr, /48372651/);
+
+    const missingEnv = { ...env, PATH: `${nodeDir};${process.env.SystemRoot}\\System32` };
+    const missing = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', hook.command], {
+      input: body, encoding: 'utf8', env: missingEnv,
+    });
+    assert.equal(missing.status, 0, `${agent}: ${missing.error?.message ?? missing.stderr}`);
+    assert.equal(JSON.parse(missing.stdout)[denyKey], deny, agent);
+    assert.doesNotMatch(missing.stdout + missing.stderr, /48372651/);
   }
 });

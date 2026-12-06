@@ -72,6 +72,8 @@ After an update, refresh the repository marketplace and restart Codex:
 codex plugin marketplace upgrade promptveil
 ```
 
+Codex may require renewed hook review after a plugin update. After restarting, open `/hooks` and review and trust both PromptVeil entries again before testing; non-interactive `codex exec` cannot show the review prompt.
+
 Then inspect both `UserPromptSubmit` and `PostToolUse` under `/hooks`, and review and trust the displayed definitions. If `/hooks` still lists no PromptVeil entries, remove and reinstall the plugin with `codex plugin remove promptveil@promptveil` and `codex plugin add promptveil@promptveil`, then restart Codex. Remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source and restart the app. Plugin-bundled hooks are declared by the Codex-specific `.codex-plugin/plugin.json`; they are loaded from the installed plugin cache, not directly from the working tree. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
 
 ## Gemini CLI

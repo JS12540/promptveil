@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chatOrigins } from '../apps/extension/providers.ts';
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const files = new Map([
@@ -30,7 +30,7 @@ assert.equal(manifest.version, version);
 const pluginRoot = 'dist/agent-plugins/';
 for (const file of [
   'plugins/claude-code/.claude-plugin/plugin.json',
-  'plugins/codex-marketplace/promptveil/plugin.json',
+  'plugins/codex-marketplace/promptveil/.codex-plugin/plugin.json',
   'plugins/gemini/gemini-extension.json',
   'plugins/cursor/.cursor-plugin/plugin.json',
   'plugins/antigravity/plugin.json',
@@ -42,6 +42,10 @@ for (const file of [
   assert.equal(manifest.name, 'promptveil');
   assert.equal(manifest.version, version);
 }
+await assert.rejects(access(pluginRoot + 'plugins/codex-marketplace/promptveil/plugin.json'),
+  'Codex package must not contain a portable root plugin.json that shadows its hook manifest.');
+assert.equal(JSON.parse(await readFile(pluginRoot + 'plugins/codex-marketplace/promptveil/.codex-plugin/plugin.json', 'utf8')).hooks,
+  './hooks/hooks.json');
 for (const file of [
   '.claude-plugin/marketplace.json',
   '.agents/plugins/marketplace.json',

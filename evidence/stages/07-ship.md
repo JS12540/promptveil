@@ -29,3 +29,4 @@ See [PS-040](../sessions/PS-040.md) for the package title change and Chrome Web 
 See [PS-041](../sessions/PS-041.md) for public repository/marketplace installation routes across supported agents and the terminal CLI. External-host installation and v1.3.2 release publication remain pending.
 - [Prepare 1.3.3 and verify release archives](../sessions/PS-044.md)
 - [Add local tool-result protection for Codex, Claude Code, and Gemini CLI; prepare 1.3.4](../sessions/PS-045.md). Local tests and archives passed; host installation, CI, release tagging, and publication remain pending.
+- [Fix Codex plugin hook discovery and prepare 1.3.5](../sessions/PS-046.md). Local tests and release archive checks passed; hosted CI and live Codex `/hooks` verification remain pending.

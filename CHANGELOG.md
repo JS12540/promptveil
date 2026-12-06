@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5
+
+- Use Codex's host-specific plugin manifest so bundled prompt and tool-result hooks are discoverable.
+- Add release and regression checks for the Codex hook manifest layout.
+
 ## 1.3.0
 
 - Add host-specific plugin or extension installation for coding-agent prompt guards. Include a local protection workflow for Grok Bot.

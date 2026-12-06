@@ -52,6 +52,16 @@ test('public GitHub marketplace entry points resolve packaged host manifests', (
   assert.deepEqual(read('hooks.json'), read('plugins/antigravity/hooks.json'));
 });
 
+test('Codex package uses the host-specific manifest so bundled hooks are discoverable', () => {
+  const manifest = read('plugins/codex-marketplace/promptveil/.codex-plugin/plugin.json');
+  assert.equal(manifest.name, 'promptveil');
+  assert.equal(manifest.hooks, './hooks/hooks.json');
+  assert.equal(existsSync(new URL('../plugins/codex-marketplace/promptveil/plugin.json', import.meta.url)), false);
+  const hooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
+  assert.ok(Array.isArray(hooks.UserPromptSubmit));
+  assert.ok(Array.isArray(hooks.PostToolUse));
+});
+
 test('file/tool output guards are installed only for hosts with a usable output-control contract', () => {
   const claudeHooks = read('plugins/claude-code/hooks/hooks.json').hooks;
   const codexHooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;

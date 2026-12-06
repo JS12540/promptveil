@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.4 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.5 is the documented release; GitHub Release downloads become available after that tag is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Prompt hooks call the `promptveil` command on your `PATH`. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.5/promptveil-1.3.5.tgz
 promptveil --help
 ```
 
@@ -64,7 +64,13 @@ codex plugin add promptveil@promptveil
 codex plugin list
 ```
 
-Restart Codex, inspect both `UserPromptSubmit` and `PostToolUse` under `/hooks`, and trust the displayed definitions after reviewing them. Remove the plugin with `codex plugin remove promptveil@promptveil`; remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
+After an update, refresh the repository marketplace and restart Codex:
+
+```sh
+codex plugin marketplace upgrade promptveil
+```
+
+Then inspect both `UserPromptSubmit` and `PostToolUse` under `/hooks`, and review and trust the displayed definitions. If `/hooks` still lists no PromptVeil entries, remove and reinstall the plugin with `codex plugin remove promptveil@promptveil` and `codex plugin add promptveil@promptveil`, then restart Codex. Remove the marketplace with `codex plugin marketplace remove promptveil`. In Codex desktop, add `JS12540/promptveil` as a repository marketplace in Plugins, then install PromptVeil from that source and restart the app. Plugin-bundled hooks are declared by the Codex-specific `.codex-plugin/plugin.json`; they are loaded from the installed plugin cache, not directly from the working tree. [Codex marketplace sources](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) · [Hook trust](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
 
 ## Gemini CLI
 
@@ -140,7 +146,7 @@ Send an ordinary synthetic prompt first, then try the fictional [customer-suppor
 
 For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.4/promptveil-1.3.4.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.5/promptveil-1.3.5.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

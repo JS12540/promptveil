@@ -28,6 +28,8 @@ The packaged PWA caches its scan worker and module dependencies within the compo
 
 The shared text test matrix exercises selected localized customer ID and date-of-birth labels, Unicode digits, and source and dotenv forms. See the [coverage matrix](testing.md#multilingual-and-configuration-coverage) for exact languages and fixture boundaries.
 
+Agent tool-output hooks use the standard PII and credential recognizers rather than broad configuration parsing, which avoids masking ordinary diagnostic key/value lines. Arbitrary unlabeled values in logs or config-like output are outside that detection guarantee.
+
 Image protection uses bundled English and Devanagari OCR, local MediaPipe face detection, and jsQR for PNG and JPEG. The Devanagari model covers Hindi, Marathi, Nepali, Sanskrit, and English. Identity images auto-attach only after readable text, face, and QR regions are all masked; failed coverage stays blocked. This does not cover every regional or world script or every barcode format. Packaged Chromium fixtures cover ordinary image reattachment; the new face and Aadhaar-style auto-attachment path still needs browser integration verification. Live provider acceptance of replayed attachments remains to be checked. See [image usage](usage.md#protect-images) and the [packaged checks](testing.md#image-redaction-checks).
 
 The dedicated Codex relay supports inline PNG/JPEG input in supported Responses message and structured tool output items. It stops possible identity documents and bank statements. Codex's native prompt hook checks text, and direct model traffic is outside the relay.

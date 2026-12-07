@@ -89,7 +89,12 @@ function inspectToolOutput(value: unknown): ToolOutputResult {
         flagged = true;
         return '[PV_REDACTED]';
       }
-      const result = redact(item, { config: true });
+      // Tool output is usually logs, source code, or command diagnostics, not a
+      // configuration document. Broad config mode treats every `key: value`
+      // line (for example `Routes: 8` or `Error: ...`) as sensitive. Standard
+      // detection still catches labeled PII, credentials, tokens, and secret
+      // values without masking ordinary diagnostic text.
+      const result = redact(item);
       if (result.status !== 'ok') {
         failed = true;
         return '[PromptVeil withheld unverified tool output]';

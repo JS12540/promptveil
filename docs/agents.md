@@ -43,6 +43,8 @@ Prompt checks and tool-result checks are separate hooks. A prompt-only integrati
 
 The scan and redaction run locally. A terminal notice never includes the detected value. If scanning or replacement fails, supported output-control hooks withhold the result instead of returning the original. Images and binary tool results are treated as unverified; use PromptVeil’s image composer or CLI image workflow. No hook can guarantee that every coding agent, plugin, shell, remote tool, or future client routes all model-bound data through that hook.
 
+Tool-output scanning uses the standard supported PII and credential recognizers. It does not treat arbitrary `key: value` diagnostic lines as configuration: broad configuration mode would incorrectly redact ordinary output such as route counts, build errors, and stack traces. As a result, unlabeled or unsupported values in configuration-like output may not be detected; use explicit labels for supported sensitive fields and review outputs before sharing.
+
 ## Claude Code
 
 In Claude Code, add the public GitHub repository as a marketplace and install the plugin:

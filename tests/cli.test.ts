@@ -7,6 +7,32 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { guard, guardToolOutput, nativeHookCommand } from '../apps/cli/agents.ts';
 
+test('preserves ordinary build and runtime diagnostics across tool-output hooks', () => {
+  const output = [
+    'Node.js v26.13.1',
+    'Test database path is non-default: false',
+    'Production configured: false',
+    'Routes: 8',
+    '0.28.1',
+    '✘ [ERROR] Cannot read directory "../../../../..": Access is denied.',
+    '✘ [ERROR] Could not resolve "C:\\dev\\sample\\frontend\\vite.config.js"',
+    '    at failureErrorWithLog (/home/runner/work/sample/frontend/node_modules/esbuild/lib/main.js:1752:15)',
+    'Traceback: File "/Users/runner/work/sample/service/app.py", line 28, in build',
+    '2026/12/07 18:45:00 server listening on :8080',
+    'System.InvalidOperationException at C:\\agent\\work\\sample\\Program.cs:line 42',
+  ].join('\n');
+
+  assert.deepEqual(guardToolOutput('codex', JSON.stringify({
+    hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: output }] },
+  })), {});
+  assert.deepEqual(guardToolOutput('claude-code', JSON.stringify({
+    hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: output }] },
+  })), {});
+  assert.deepEqual(guardToolOutput('gemini', JSON.stringify({
+    hook_event_name: 'AfterTool', tool_response: { llmContent: output },
+  })), {});
+});
+
 const cli = fileURLToPath(new URL('../apps/cli/index.ts', import.meta.url));
 function run(args: string[], input = '', env = process.env) {
   return spawnSync(process.execPath, ['--experimental-strip-types', cli, ...args], {

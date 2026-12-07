@@ -62,7 +62,7 @@ test('both adapters block protected prompts without returning detected values', 
   }
 });
 
-test('post-tool hooks redact Claude output and withhold sensitive Codex and Gemini results', () => {
+test('post-tool hooks replace sensitive results with redacted output and notify the user', () => {
   const secretOutput = { content: [{ type: 'text', text: 'MAIL_PASSWORD=fixture-never-valid\nCustomer ID: 73918426' }] };
   const clean = JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: 'ordinary source code' }] } });
   assert.deepEqual(guardToolOutput('codex', clean), {});
@@ -71,26 +71,44 @@ test('post-tool hooks redact Claude output and withhold sensitive Codex and Gemi
 
   const codex = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: secretOutput }));
   assert.equal('decision' in codex && codex.decision, 'block');
+  assert.match(JSON.stringify(codex), /\[PV_REDACTED\]/);
+  assert.match(JSON.stringify(codex), /systemMessage/);
   assert.doesNotMatch(JSON.stringify(codex), /fixture-never-valid|73918426/);
 
   const claude = guardToolOutput('claude-code', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: secretOutput }));
   const claudeText = JSON.stringify(claude);
   assert.match(claudeText, /\[PV_REDACTED\]/);
+  assert.match(claudeText, /systemMessage/);
   assert.doesNotMatch(claudeText, /fixture-never-valid|73918426/);
 
   const gemini = guardToolOutput('gemini', JSON.stringify({ hook_event_name: 'AfterTool', tool_response: { llmContent: 'Customer ID: 73918426' } }));
   assert.equal('decision' in gemini && gemini.decision, 'deny');
+  assert.match(JSON.stringify(gemini), /\[PV_REDACTED\]/);
+  assert.match(JSON.stringify(gemini), /systemMessage/);
   assert.doesNotMatch(JSON.stringify(gemini), /73918426/);
 });
 
-test('post-tool hooks withhold malformed, oversized, and image tool results without echoing them', () => {
+test('post-tool output redacts nested credential objects and withholds content it cannot safely transform', () => {
+  const nested = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: {
+    config: { credentials: { MAIL_PASSWORD: { current: 'fixture-never-valid' } } },
+  } }));
+  assert.equal('decision' in nested && nested.decision, 'block');
+  assert.match(JSON.stringify(nested), /\[PV_REDACTED\]/);
+  assert.doesNotMatch(JSON.stringify(nested), /fixture-never-valid/);
+
+  const image = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: {
+    content: [{ type: 'image', data: 'synthetic-image-payload' }],
+  } }));
+  assert.match(JSON.stringify(image), /could not safely redact/);
+  assert.match(JSON.stringify(image), /systemMessage/);
+  assert.doesNotMatch(JSON.stringify(image), /synthetic-image-payload/);
+});
+
+test('post-tool hooks withhold malformed and oversized results without echoing them', () => {
   const malformed = guardToolOutput('codex', '{');
   assert.equal('decision' in malformed && malformed.decision, 'block');
   const huge = guardToolOutput('codex', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: 'x'.repeat(65_537) }));
   assert.equal('decision' in huge && huge.decision, 'block');
-  const image = guardToolOutput('claude-code', JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { type: 'image', data: 'synthetic-image-payload' } }));
-  assert.doesNotMatch(JSON.stringify(image), /synthetic-image-payload/);
-  assert.match(JSON.stringify(image), /withheld/);
 });
 
 test('native hook command uses one portable Node launcher on every platform', () => {

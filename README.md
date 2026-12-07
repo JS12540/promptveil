@@ -12,7 +12,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 
 [Quick start](#quick-start) | [Documentation](docs/README.md) | [Extension privacy policy](docs/extension-privacy.md) | [Compatibility](docs/compatibility.md) | [Contributing](CONTRIBUTING.md)
 
-**Project status** | Repository and coding-agent package version 1.3.8 is in preparation; the browser extension remains at 1.3.7. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
+**Project status** | Repository and coding-agent package version 1.3.9 is in preparation; the browser extension remains at 1.3.7. The [compatibility matrix](docs/compatibility.md) records tested combinations and pending live checks.
 
 ## Table of contents
 
@@ -187,7 +187,7 @@ Store listings are pending. The [local installation steps](#install-the-chrome-o
 Install the CLI directly from the tagged GitHub release. End users do not need a source checkout or release folder. The versioned release URL becomes available once the tag is published. For a local development build, use `npm run build` from the repository root.
 
 ```bash
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.8/promptveil-1.3.8.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.9/promptveil-1.3.9.tgz
 promptveil --help
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil protect
 printf '%s\n' 'Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.' | promptveil scan --json
@@ -225,7 +225,7 @@ Open the output and review it before attaching it to an AI chat or coding agent.
 
 ## Set up coding-agent guards
 
-Install the PromptVeil 1.3.8 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The native hook installer and plugin launcher support Windows, macOS, and Linux. Most plugin hooks use Node to locate the CLI shim and return a value-free denial if it cannot run; Codex uses a direct Windows shim entry because it wraps Windows hook commands through `cmd.exe`.
+Install the PromptVeil 1.3.9 CLI from its tagged GitHub Release first. End users can install each host integration from the public GitHub repository or that host’s marketplace; a source checkout and `agent-plugins.zip` are for contributors and local testing. The native hook installer and plugin launcher support Windows, macOS, and Linux. Most plugin hooks use Node to locate the CLI shim and return a value-free denial if it cannot run; Codex uses a direct Windows shim entry because it wraps Windows hook commands through `cmd.exe`.
 
 | Host | Installation option |
 | --- | --- |
@@ -237,7 +237,7 @@ Install the PromptVeil 1.3.8 CLI from its tagged GitHub Release first. End users
 | Grok Build Terminal UI | [Import the GitHub repo in its marketplace](docs/agents.md#grok-build-terminal-ui) |
 | Grok Bot | [Protect text and images locally before sharing](docs/agents.md#grok-bot) |
 
-Use one hook installation method per host. The marketplace integrations for Claude Code, Codex, and Gemini CLI also install a post-tool hook: Claude Code returns a redacted result, while Codex and Gemini CLI withhold a flagged result and give the agent a safe reason. This only changes what the model receives after a tool has run; it cannot undo reads or side effects. Cursor, Antigravity, and Grok integrations currently protect prompts only. See the [agent coverage and limits](docs/agents.md#what-happens-when-an-agent-reads-a-file).
+Use one hook installation method per host. Claude Code, Codex, and Gemini CLI scan supported tool results locally and give the agent a redacted replacement instead of the original. They also show a value-free notice when redaction occurs. Codex serializes protected output as text; Claude Code preserves supported response shapes. If a result is too large, malformed, binary, or otherwise unsafe to transform, PromptVeil withholds that result and explains why. The hook runs after the tool, so it cannot undo reads or other side effects. Cursor, Antigravity, and Grok integrations currently protect prompts only. See the [agent coverage and limits](docs/agents.md#what-happens-when-an-agent-reads-a-file).
 
 The direct `promptveil install` command remains a prompt-only guard for Claude Code, Codex, Cursor, and Gemini CLI. The first install command previews the change. `--apply` writes the user config while preserving other hooks. `doctor` checks the installed prompt hook. Confirm behavior in the agent with synthetic prompt and file-result checks after installing the marketplace integration.
 

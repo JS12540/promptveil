@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9
+
+- Replace flagged Codex and Gemini tool results with locally redacted content so the agent can continue without receiving the original values.
+- Show value-free terminal notices when tool results are redacted or withheld; keep unsafe, oversized, malformed, and binary results out of model context.
+- Redact structured values beneath credential-labelled keys and add synthetic regression coverage for nested secret fields.
+
 ## 1.3.8
 
 - Replace POSIX-only fallbacks with portable Node hook launchers that return a value-free denial when they cannot start or validate CLI output.

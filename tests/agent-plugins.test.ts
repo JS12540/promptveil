@@ -152,7 +152,7 @@ test('packaged hook commands launch safely on this platform and deny if the CLI 
   }
 });
 
-test('packaged post-tool hooks shield synthetic sensitive output using each host response contract', { skip: !existsSync(shell) }, t => {
+test('packaged post-tool hooks pass only redacted synthetic output using each host response contract', { skip: !existsSync(shell) }, t => {
   const bin = mkdtempSync(join(tmpdir(), 'promptveil-output-plugin-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   if (windows) writeFileSync(join(bin, 'promptveil.cmd'), `@echo off\r\n"${process.execPath}" --experimental-strip-types "${cli}" %*\r\n`);
@@ -161,9 +161,9 @@ test('packaged post-tool hooks shield synthetic sensitive output using each host
     { agent: 'claude-code-tool-output', hook: read('plugins/claude-code/hooks/hooks.json').hooks.PostToolUse[0].hooks[0],
       event: 'PostToolUse', expect: '[PV_REDACTED]' },
     { agent: 'codex-tool-output', hook: read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks.PostToolUse[0].hooks[0],
-      event: 'PostToolUse', expect: 'block' },
+      event: 'PostToolUse', expect: '\\[PV_REDACTED\\]' },
     { agent: 'gemini-tool-output', hook: read('plugins/gemini/hooks/hooks.json').hooks.AfterTool[0].hooks[0],
-      event: 'AfterTool', expect: 'deny' },
+      event: 'AfterTool', expect: '\\[PV_REDACTED\\]' },
   ];
   for (const item of hooks) {
     const input = JSON.stringify({ hook_event_name: item.event, tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=fixture-never-valid' }] } });
@@ -183,7 +183,7 @@ test('Codex Windows hook overrides run through the npm command shim', { skip: !w
   const hooks = read('plugins/codex-marketplace/promptveil/hooks/hooks.json').hooks;
   const cases = [
     { hook: hooks.UserPromptSubmit[0].hooks[0], body: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'password: synthetic-never-valid' }), expected: /"decision":"block"/ },
-    { hook: hooks.PostToolUse[0].hooks[0], body: JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=synthetic-never-valid' }] } }), expected: /"decision":"block"/ },
+    { hook: hooks.PostToolUse[0].hooks[0], body: JSON.stringify({ hook_event_name: 'PostToolUse', tool_response: { content: [{ type: 'text', text: 'MAIL_PASSWORD=synthetic-never-valid' }] } }), expected: /\[PV_REDACTED\]/ },
   ];
   for (const item of cases) {
     const result = spawnSync('cmd.exe', ['/d', '/c', item.hook.commandWindows], {

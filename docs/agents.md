@@ -1,13 +1,13 @@
 # Coding-agent setup
 
-Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.8 is the documented package version; the public CLI tarball is available after its GitHub release is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
+Install PromptVeil from its public GitHub repository or tagged release. End users do not need to clone the source repository or unpack a plugin archive. PromptVeil 1.3.9 is the documented package version; the public CLI tarball is available after its GitHub release is published. Check the [compatibility matrix](compatibility.md) before relying on a host or platform.
 
 ## Install the local CLI once
 
 Agent plugins use a small Node launcher to find and run the installed PromptVeil CLI, passing the hook input through stdin. If Node or the CLI is unavailable, the launcher returns a value-free block response. Install Node.js 22.18 or later, then install the versioned CLI package directly from the GitHub Release:
 
 ```sh
-npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.8/promptveil-1.3.8.tgz
+npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.9/promptveil-1.3.9.tgz
 promptveil --help
 ```
 
@@ -19,9 +19,9 @@ Restart the agent after installation, review the installed hook, and run the syn
 
 | Host | End-user install route | Coverage |
 | --- | --- | --- |
-| [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; scans and redacts supported text in tool results before the model receives them |
-| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; scans tool results and withholds flagged or unverifiable results before the model receives them |
-| [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text; denies flagged or unverifiable tool results before the model receives them |
+| [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; replaces supported flagged tool-result text with the shape-preserving redacted result before the model receives it |
+| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; replaces flagged tool results with a text feedback result containing the redacted content before the model receives it |
+| [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text; replaces flagged tool results with redacted text in the hook reason before the model receives it |
 | [Cursor Agent Chat](#cursor-agent-chat) | Import the GitHub marketplace in Customize | Submitted prompt text and exposed local image paths; tool-result rewriting is not supported |
 | [Google Antigravity](#google-antigravity) | Install the GitHub plugin | User text provided to the pre-invocation hook; post-tool events do not expose tool output |
 | [Grok Build Terminal UI](#grok-build-terminal-ui) | Import the GitHub repo in its marketplace | Submitted prompt text; tool-result coverage depends on the selected Grok surface and is not claimed |
@@ -30,18 +30,18 @@ Restart the agent after installation, review the installed hook, and run the syn
 
 ## What happens when an agent reads a file
 
-Prompt checks and tool-result checks are separate hooks. A prompt-only integration does not protect later reads. On supported clients, PromptVeil scans the model-facing result from file reads, shell commands, MCP tools, and other tools after the tool finishes but before the result is passed back to the model. This does not undo the read or any other tool side effect.
+Prompt checks and tool-result checks are separate hooks. A prompt-only integration does not protect later reads. On supported clients, PromptVeil scans the model-facing result from file reads, shell commands, MCP tools, and other tools after the tool finishes but before the result is passed back to the model. The user sees a short notice when supported sensitive text is redacted. This does not undo the read or any other tool side effect.
 
 | Host | File/tool result behavior | Practical limit |
 | --- | --- | --- |
 | Claude Code | Replaces supported result text with locally redacted text while keeping the tool response shape. | Output is already produced; files, commands, and network effects are not undone. Some cloud tools may ignore output replacement. |
-| Codex | Replaces a flagged result with a safe hook message; clean results continue. | Codex does not currently support rewriting a tool result to its redacted contents, so the agent must use the CLI or another approved path to inspect sanitized content. |
-| Gemini CLI | Denies the flagged result and returns a safe reason in its place. | The original tool still ran. Host-specific tools or versions must be verified. |
+| Codex | Replaces the original flagged result with hook feedback containing the locally redacted result. The user receives a value-free notice; the agent continues with the protected text. | Codex does not expose a shape-preserving output rewrite field, so structured results are serialized into text. Oversized, malformed, binary, or unscannable results are withheld. |
+| Gemini CLI | Hides the original flagged result and uses the redacted result in the hook reason sent to the agent; the user also receives a value-free notice. | The result is text in the hook reason rather than the original tool-response object. Oversized, malformed, binary, or unscannable results are withheld. |
 | Cursor Agent Chat | No supported general result replacement is enabled. | `beforeReadFile` behavior and hook logging vary by Cursor version; verify the current client before relying on it. |
 | Antigravity | Prompt guard only. | Its documented `PostToolUse` event contains tool-call details and errors, not the returned tool output. |
 | Grok Build / Grok Bot | No general local read-result protection is claimed. | Hosted tools can redact results before a local hook sees them; some surfaces only allow MCP output replacement. Grok Bot server hooks require a public endpoint. |
 
-The tool-result check is local and value-free. If scanning fails, the supported output-control hooks withhold the result instead of returning the original. Images and binary tool results are treated as unverified; use PromptVeil’s image composer or CLI image workflow. No hook can guarantee that every coding agent, plugin, shell, remote tool, or future client routes all model-bound data through that hook.
+The scan and redaction run locally. A terminal notice never includes the detected value. If scanning or replacement fails, supported output-control hooks withhold the result instead of returning the original. Images and binary tool results are treated as unverified; use PromptVeil’s image composer or CLI image workflow. No hook can guarantee that every coding agent, plugin, shell, remote tool, or future client routes all model-bound data through that hook.
 
 ## Claude Code
 
@@ -150,7 +150,7 @@ Send an ordinary synthetic prompt first, then try the fictional [customer-suppor
 
 For read-result coverage, inspect the installed host’s tool-result hook and use a synthetic service tree containing source, deployment, and configuration files. Ask the agent to trace API and worker configuration, report paths and sensitive setting names, make no edits, and never repeat credential values. Confirm that the host either returns masked content or withholds the flagged result. Do not use a real `.env`, production repository, or personal data for this smoke test.
 
-Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.8/promptveil-1.3.8.tgz` after a newer release is published.
+Remove a directly configured guard with `promptveil uninstall claude-code --apply`, substituting the agent name you installed. Remove a marketplace plugin with the host’s uninstall command above. Update the CLI with `npm install -g https://github.com/JS12540/promptveil/releases/download/v1.3.9/promptveil-1.3.9.tgz` after a newer release is published.
 
 ## Optional Codex relay
 

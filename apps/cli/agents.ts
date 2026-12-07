@@ -100,6 +100,11 @@ function inspectToolOutput(value: unknown): ToolOutputResult {
     if (Array.isArray(item)) return item.map(entry => visit(entry));
     if (item && typeof item === 'object') {
       const record = item as Record<string, unknown>;
+      const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+      if (key && isCredentialField(normalizedKey)) {
+        flagged = true;
+        return '[PV_REDACTED]';
+      }
       const type = typeof record.type === 'string' ? record.type.toLowerCase() : '';
       const mime = typeof record.mimeType === 'string' ? record.mimeType.toLowerCase() : '';
       if (type === 'image' || mime.startsWith('image/') || record.isImage === true) failed = true;
@@ -122,11 +127,12 @@ function inspectToolOutput(value: unknown): ToolOutputResult {
 
 export function guardToolOutput(agentName: string, body: string) {
   const name = agentName;
+  const notify = (systemMessage: string) => ({ systemMessage });
   const fail = (message: string) => name === 'claude-code'
-    ? { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: message } }
+    ? { ...notify(message), hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: message } }
     : name === 'gemini'
-      ? { decision: 'deny', reason: message }
-      : { decision: 'block', reason: message };
+      ? { ...notify(message), decision: 'deny', reason: message }
+      : { ...notify(message), decision: 'block', reason: message };
   try {
     const event = JSON.parse(body);
     const expected = name === 'gemini' ? 'AfterTool' : 'PostToolUse';
@@ -135,12 +141,24 @@ export function guardToolOutput(agentName: string, body: string) {
     if (response === undefined) throw new Error();
     const inspected = inspectToolOutput(response);
     if (!inspected.flagged) return {};
-    if (name === 'claude-code') {
-      return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: inspected.value } };
+    if (inspected.failed) {
+      return fail('PromptVeil found content it could not safely redact. The original tool result was withheld; review or sanitize it locally before asking the agent to use it.');
     }
-    return fail(inspected.failed
-      ? 'PromptVeil withheld tool output it could not verify. Use a supported local scan before sharing it with the agent.'
-      : 'PromptVeil withheld tool output containing sensitive information. Protect the relevant text locally before continuing.');
+    const notice = 'PromptVeil detected sensitive content and redacted it before passing the protected result to the agent.';
+    if (name === 'claude-code') {
+      return { ...notify(notice), hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: inspected.value } };
+    }
+    // Gemini and Codex replace the model-visible tool result with hook feedback.
+    // Carry the sanitized value in that feedback so the agent can keep working;
+    // never pass through the original result after a finding.
+    const protectedResult = typeof inspected.value === 'string' ? inspected.value : JSON.stringify(inspected.value);
+    if (typeof protectedResult !== 'string' || protectedResult.length > 65_536) {
+      return fail('PromptVeil redacted the tool result but could not safely fit the protected copy into this agent hook. The result was withheld.');
+    }
+    const replacement = `${notice}\n\nProtected tool result:\n${protectedResult}`;
+    return name === 'gemini'
+      ? { ...notify(notice), decision: 'deny', reason: replacement }
+      : { ...notify(notice), decision: 'block', reason: replacement };
   } catch {
     return fail('PromptVeil could not verify the tool output, so it was withheld.');
   }

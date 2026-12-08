@@ -9,12 +9,12 @@ PromptVeil is a local-first privacy guard for text prompts and image attachments
 - Never print, persist, or include detected values in hook messages, CLI diagnostics, tests, or evidence. Assert that values are absent from returned output.
 - Treat every scan as bounded input. Oversized, malformed, unsupported, binary, or failed scans must produce an explicit safe outcome; do not silently pass content that the hook contract permits withholding.
 - Do not claim universal detection, coverage, or accuracy. Describe the exact recognizers, input types, host hooks, and tested limits.
-- Keep the data-flow boundary clear: scanning and redaction stay on-device; browser insertion, filesystem access, rendering, and any optional model relay stay in their owning app boundary. Do not add telemetry or remote scanning for prompt data.
+- Keep the data-flow boundary clear: scanning and redaction stay on-device; browser insertion, filesystem access, and rendering stay in their owning app boundary. Do not add a model relay, telemetry, or remote scanning for prompt data.
 
 ## Architecture
 
 - Put shared text recognition and policy in `packages/core`. Put shared image OCR and masking policy in the core image modules. App-specific adapters translate host input/output contracts; they must not fork detection rules.
-- Keep network access in `apps/gateway`, filesystem access in the CLI or host adapter that owns it, browser transfer in `apps/extension`, and UI/rendering in `packages/ui` or the owning app.
+- Keep filesystem access in the CLI or host adapter that owns it, browser transfer in `apps/extension`, and UI/rendering in `packages/ui` or the owning app. Coding-agent hooks use each host's native hook protocol; PromptVeil does not proxy model-provider requests.
 - Treat a host hook as a protocol boundary. Match the documented event and payload and return only its documented response schema. Never include detected values in notices or diagnostics; only pass the locally sanitized replacement to the model when the host supports replacing tool output.
 - Do not imply that a post-tool hook can undo a file read, command, network request, or other side effect. A result hook can only change what the model receives after the tool has already run.
 - Preserve unrelated settings, hooks, plugin configuration, and user data when installing, updating, or removing integrations. Preview changes, make writes atomic, and keep uninstall limited to PromptVeil-owned entries.

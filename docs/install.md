@@ -79,26 +79,4 @@ Restart the agent as needed. For Codex, review and trust the PromptVeil entry th
 
 Run `promptveil uninstall <agent> --apply` to remove the corresponding PromptVeil hook. Backups, when created, are beside the original configuration and may contain private settings. Keep them local.
 
-### Codex relay
-
-The relay is a separate prerelease route for supported Responses requests with text and inline PNG/JPEG images. Use synthetic data until your configuration passes the smoke checks. Keep the provider's API key and a separate generated local token in your shell's environment. On a POSIX shell, generate the local relay token before starting the process.
-
-```sh
-export PROMPTVEIL_GATEWAY_TOKEN="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
-# Set OPENAI_API_KEY privately in this terminal before launching.
-promptveil gateway
-```
-
-Use an isolated Codex configuration for relay testing so the direct-session guard does not preempt masking. Generate the configuration with `promptveil profile codex`. The command uses port `8787` unless `PROMPTVEIL_PORT` is set. In a separate terminal, use the same local token and leave the upstream API key in the relay terminal.
-
-```sh
-relay_home="$(mktemp -d)"
-promptveil profile codex > "$relay_home/config.toml"
-CODEX_HOME="$relay_home" codex
-```
-
-For direct Codex guards, open `/hooks` to review and trust the installed hook. The native host may echo or retain submitted input under its own settings. For sensitive input, protect it before opening the agent.
-
-Verify that an ordinary synthetic request completes, then submit a synthetic prompt containing a labeled customer identifier and a fake credential. The routed request should complete with those values replaced by PromptVeil placeholders, and the relay terminal should show a value-free redaction notice. Stop the relay and retry the ordinary test to confirm the isolated session depends on it. To revert, close the routed session, stop the relay, and start Codex with your usual configuration. The relay uses OpenAI API billing and a configured API key; it is separate from ChatGPT subscription access. Native `UserPromptSubmit` hooks cannot rewrite the submitted prompt, so direct sessions still block flagged prompts rather than silently sending the original. See the [compatibility matrix](compatibility.md) for confirmation status. [Codex provider settings](https://learn.chatgpt.com/docs/config-file/config-reference)
-
-To exercise file-read redaction, create a synthetic .env fixture with `CUSTOM_SETTING=fixture-value` and ask the routed session to read it and report the variable names without editing the file. Supported tool results sent through the relay retain the assignment name and replace the value. A session’s local tool logs may still show the original value.
+Codex native `UserPromptSubmit` hooks cannot replace submitted text. PromptVeil blocks flagged direct-session prompts to keep the original out of model context. See the [compatibility matrix](compatibility.md) for host limits.

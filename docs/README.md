@@ -9,7 +9,7 @@
 - [Installation](install.md) covers desktop browsers, mobile, terminal, and coding agents.
 - [Usage](usage.md) explains scanning, review, protected transfer, and local restoration.
 - [Command-line reference](cli.md) shows installation, PowerShell and POSIX commands, and exit codes.
-- [Coding-agent setup](agents.md) gives end-user GitHub and marketplace installs, terminal CLI setup, host-specific prompt and tool-result coverage, limitations, and the optional Codex relay. The installs do not require a source checkout.
+- [Coding-agent setup](agents.md) gives end-user GitHub and marketplace installs, terminal CLI setup, host-specific prompt and tool-result coverage, limitations. The installs do not require a source checkout.
 - [Troubleshooting](troubleshooting.md) collects fixes for common setup and usage problems.
 
 - [Protect an image](image-guide.md) walks through automatic attachment masking, the fictional ID block, and manual review.

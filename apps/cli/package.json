@@ -7,7 +7,6 @@
     "@promptveil/claude-code-adapter": "workspace:*",
     "@promptveil/codex-adapter": "workspace:*",
     "@promptveil/core": "workspace:*",
-    "@promptveil/cursor-adapter": "workspace:*",
-    "@promptveil/gateway": "workspace:*"
+    "@promptveil/cursor-adapter": "workspace:*"
   }
 }

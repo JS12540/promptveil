@@ -98,7 +98,7 @@ assert.doesNotMatch(webApp, /<script(?![^>]*\ssrc="\.\/apps\/web\/app\/index\.js
 for (const name of ['LICENSE', 'NOTICE', 'README.md']) assert.ok((await stat(`dist/cli/package/${name}`)).isFile());
 
 for (const file of [
-  'apps/gateway/image-worker.js',
+  'apps/cli/image-worker.js',
   'apps/cli/ocr/tesseract-core.wasm',
   'apps/cli/ocr/eng.traineddata.gz',
   'apps/cli/ocr/deva.traineddata.gz',

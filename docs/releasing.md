@@ -1,7 +1,7 @@
 # Release and deployment
 
 1. Require passing fixture, browser, agent, evaluation, packaging, and security checks on the release commit. Review the [compatibility matrix](compatibility.md) and [submission checklist](../evidence/submission-checklist.md).
-2. Complete the physical-device mobile checks, desktop browser and provider-site checks, native agent checks, and live Codex relay acceptance using synthetic inputs.
+2. Complete the physical-device mobile checks, desktop browser and provider-site checks, native agent checks using synthetic inputs.
 3. Publish from the protected version tag. Attach the extension ZIP, CLI tarball, agent-plugin ZIP, static site ZIP, SHA-256 sums, attribution, compatibility, and evaluation results to GitHub Releases. The workflow attests the archives and verifies that the attestations match this repository, workflow, tag, and source commit before publication.
 4. Deploy the site artifact with GitHub Pages and publish the PWA and demo links in release notes. Load the site, release, and evidence URLs signed out and validate the install links.
 5. Keep the previous passing tagged artifact available. To roll back, deploy that artifact again and document the affected release and follow-up.

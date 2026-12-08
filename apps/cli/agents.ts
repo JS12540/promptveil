@@ -9,7 +9,7 @@ import { gemini } from '../../adapters/gemini/index.ts';
 import { antigravity } from '../../adapters/antigravity/index.ts';
 import { isCredentialField, protect, redact } from '../../packages/core/index.ts';
 import { imageFormat } from '../../packages/core/image.ts';
-import { maxInlineImageBytes, protectInlineImage } from '../gateway/images.ts';
+import { maxInlineImageBytes, protectInlineImage } from './image-protection.ts';
 
 const adapters = { 'claude-code': claudeCode, codex, cursor, gemini };
 

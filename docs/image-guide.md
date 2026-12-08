@@ -42,7 +42,6 @@ The before and after images were captured using the packaged extension on a simu
 
 Attach the protected PNG the same way you attach an ordinary image. Any chat or agent that accepts PNG files can use this output.
 
-If Codex is routed through the [PromptVeil relay](install.md#codex-relay), attach the source image normally. The relay automatically inspects supported embedded PNG/JPEG data before it reaches the model. Other clients can use this route if they support a configurable OpenAI Responses API endpoint and send supported inline image data. Direct agent connections, native text hooks, remote image URLs, and opaque file IDs do not provide equivalent automatic image coverage.
 
 The installed Cursor prompt hook also blocks suspect images when Cursor includes the local attachment path in its hook payload. See the [agent coverage details](agents.md).
 
@@ -62,4 +61,4 @@ Open the web composer in Chrome. Select **Install PromptVeil** if it appears. Ot
 
 ## Scan limits
 
-Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. The native chat guard can hold up to two files per action. The relay and Cursor hook use a 4 MiB image limit and continue to block identity documents. Browser image scans run bundled English and Devanagari OCR, MediaPipe face detection, and jsQR locally. Detected text, portraits, and QR regions are masked in an opaque replacement PNG. An identity image auto-attaches only when OCR is confident, at least eight text regions are masked, and both a face and QR code are detected and covered. If a face, QR code, or enough readable text is not detected, the original waits for your decision. This does not cover every country, script, or barcode type; a detector can miss details, so inspect the replacement before sending. The CLI also keeps identity documents blocked for manual review.
+Use PNG or JPEG files up to 12 MiB, 8192 pixels on either side, and 12 million pixels total. The native chat guard can hold up to two files per action. The Cursor hook uses a 4 MiB image limit and blocks identity documents. Browser image scans run bundled English and Devanagari OCR, MediaPipe face detection, and jsQR locally. Detected text, portraits, and QR regions are masked in an opaque replacement PNG. An identity image auto-attaches only when OCR is confident, at least eight text regions are masked, and both a face and QR code are detected and covered. If a face, QR code, or enough readable text is not detected, the original waits for your decision. This does not cover every country, script, or barcode type; a detector can miss details, so inspect the replacement before sending. The CLI also keeps identity documents blocked for manual review.

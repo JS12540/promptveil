@@ -270,28 +270,9 @@ promptveil stats
 
 Prefer stdin so secrets do not appear in process arguments or shell history. `protect` writes sanitized text only to stdout, diagnostics to stderr; `scan --json` returns redacted findings without values. Exit 0 success, 2 blocked/review required, 3 internal failure. Hook wrappers translate these into documented agent-specific output/exit conventions; verify exact behaviors, do not assume generic exit 2 always blocks. Installer previews config diffs, preserves hooks, backs up without exposing credentials, supports idempotent uninstall; fail clearly on unsupported versions. Use OS-appropriate user-only file permissions.
 
-### 5.2 Optional local gateway
+### 5.2 Coding-agent boundary
 
-```mermaid
-sequenceDiagram
-    participant A as Agent
-    participant G as Loopback gateway
-    participant E as Shared detector
-    participant P as Provider API
-    A->>G: Structured model request
-    G->>E: Inspect content-bearing fields
-    alt Allowed or safely masked
-        E-->>G: Sanitized payload
-        G->>P: Forward approved request
-        P-->>G: Stream response
-        G-->>A: Preserve stream protocol
-    else Block or error
-        E-->>G: Safe error code
-        G-->>A: Explicit failure, no upstream call
-    end
-```
-
-First evaluate existing Claude Code Router; use only if compatible, lightweight and license-approved. Otherwise implement narrow relay for one verified API protocol with Node HTTP/fetch and tested stream handling. No custom universal provider platform. Scan structured message text, system instructions, tool outputs and file-derived text; do not alter model IDs, roles, tool IDs or auth headers. Inspect content-bearing structured fields schema-aware; block unsupported binary/unknown content in strict mode. Cap payload size and timeouts. Preserve streaming event order, status, cancellation, errors, complete tool arguments and retry semantics. Do not restore PII into agent tool calls automatically; user can restore a final answer in local viewer. This may limit coding tasks needing actual identifiers; document it. Local gateway binds loopback only with random local credential, upstream allowlist, Host/origin checks, no wildcard CORS, no arbitrary proxy URL. Never log headers or bodies. If native full request hook works, gateway is not mandatory for that agent.
+PromptVeil uses each coding agent's native hook protocol and does not proxy requests to model providers. Prompt-submit hooks can only apply the host's documented behavior: Codex's native hook can block a flagged prompt but cannot rewrite it in place. Post-tool hooks run after a tool has executed and can only affect the result returned to the model when the host supports replacement. Document per-host behavior in the compatibility matrix; do not require users to supply a separate provider API key.
 
 ## 6. Privacy and analytics
 
@@ -319,7 +300,7 @@ promptveil/
   apps/extension/           # WXT MV3, panel, worker, content script
   apps/pwa/                 # offline mobile composer
   apps/cli/                 # Node CLI, local stats
-  apps/gateway/             # conditional verified protocol relay
+  apps/cli/                 # local CLI and image protection worker
   adapters/claude-code/
   adapters/codex/
   adapters/gemini-cli/

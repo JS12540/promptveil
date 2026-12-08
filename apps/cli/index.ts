@@ -2,14 +2,24 @@
 import { createReadStream } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { maxInput, protect, redact } from '../../packages/core/index.ts';
-import { gatewayPort, readBody, startGateway } from '../gateway/index.ts';
-import { renderRelayProfile } from '../../adapters/codex/index.ts';
 import { configure, guard, guardCursorImages, guardToolOutput } from './agents.ts';
+
+async function readBody(input: AsyncIterable<Buffer | string>, limit = maxInput * 4) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of input) {
+    const buffer = Buffer.from(chunk);
+    size += buffer.length;
+    if (size > limit) throw new Error('input_too_large');
+    chunks.push(buffer);
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+}
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') {
-    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  protect-image --file INPUT --out OUTPUT.png\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  hook claude-code|codex|gemini[-tool-output]\n  gateway\n  profile codex');
+    console.log('PromptVeil\n  protect [--strict | --redact | --dotenv | --config]\n  scan [--file PATH] [--json] [--strict]\n  protect-image --file INPUT --out OUTPUT.png\n  install|uninstall|doctor claude-code|codex|cursor|gemini [--apply]\n  hook claude-code|codex|gemini[-tool-output]');
     return;
   }
   if (command === 'protect-image') {
@@ -31,11 +41,6 @@ async function main() {
         ? guardToolOutput(agent.slice(0, -'-tool-output'.length), '')
         : guard(agent, '')));
     }
-    return;
-  }
-  if (command === 'gateway' && args.length === 0) return startGateway();
-  if (command === 'profile' && args.length === 1 && args[0] === 'codex') {
-    process.stdout.write(renderRelayProfile(gatewayPort()));
     return;
   }
   if (command === 'install' || command === 'uninstall' || command === 'doctor') {

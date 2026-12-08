@@ -47,21 +47,12 @@ importers:
       '@promptveil/cursor-adapter':
         specifier: workspace:*
         version: link:../../adapters/cursor
-      '@promptveil/gateway':
-        specifier: workspace:*
-        version: link:../gateway
 
   apps/extension:
     dependencies:
       '@promptveil/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-
-  apps/gateway:
-    dependencies:
-      '@promptveil/core':
-        specifier: workspace:*
-        version: link:../../packages/core
 
   apps/web:
     dependencies:

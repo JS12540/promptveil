@@ -198,7 +198,7 @@ On Windows PowerShell, use `npm.cmd` if PowerShell blocks the npm script. To upd
 
 `protect` writes approved text to stdout. `scan --json` reports the status and findings without matched values. `scan --file PATH --json` reads a local file. Exit codes are `0` for success, `2` for a block or required review, and `3` for a processing failure. Run from source with `node apps/cli/index.ts protect`. On Windows, pipe synthetic text with PowerShell. Uninstall any configured hooks first, then run `npm uninstall -g promptveil`.
 
-Use `promptveil protect --redact` for source code, logs, or mixed text. It recognizes common credential assignments and environment writes across languages without requiring a language setting. Use `promptveil protect --config < settings.yaml` to mask unknown configuration values as well. That mode handles JSON scalar values and common YAML, TOML, INI, properties, and shell assignment forms. The narrower `--dotenv` mode remains available. These commands write a masked copy to stdout. The Codex relay automatically redacts supported model-bound tool results, including structured environment maps. [Protection boundaries](docs/threat-model.md)
+Use `promptveil protect --redact` for source code, logs, or mixed text. It recognizes common credential assignments and environment writes across languages without requiring a language setting. Use `promptveil protect --config < settings.yaml` to mask unknown configuration values as well. That mode handles JSON scalar values and common YAML, TOML, INI, properties, and shell assignment forms. The narrower `--dotenv` mode remains available. These commands write a masked copy to stdout. [Protection boundaries](docs/threat-model.md)
 
 ## Protect an image
 
@@ -250,7 +250,7 @@ promptveil install claude-code --apply
 promptveil doctor claude-code
 ```
 
-PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. The prompt hook blocks a flagged submission; the tool hook redacts supported text in the result before Claude sees it. Restart Claude Code and review both hooks under `/hooks`. The direct CLI installer configures only `UserPromptSubmit`. Submit the synthetic customer-support example and then ask Claude to inspect a synthetic service tree containing source and configuration files. Confirm any sensitive fields in tool output are replaced. Remove the marketplace plugin or, for the direct guard, run `promptveil uninstall claude-code --apply`. [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
+PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, and review and trust both PromptVeil entries. The native prompt hook can add context or block a prompt, but cannot replace the submitted prompt; PromptVeil therefore blocks flagged prompts to keep the original out of model context. Codex can replace a completed tool result with hook feedback, and PromptVeil supplies locally redacted text there. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook reference](https://developers.openai.com/codex/hooks#userpromptsubmit)
 
 ### Codex
 
@@ -260,15 +260,7 @@ promptveil install codex --apply
 promptveil doctor codex
 ```
 
-PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, review and trust both PromptVeil entries. Native `UserPromptSubmit` hooks can add context or block a prompt, but cannot replace the submitted prompt; the direct session therefore blocks flagged prompts to keep the original out of model context. Codex can replace a completed tool result with hook feedback, and PromptVeil supplies locally redacted text there. For automatic redact-and-continue on prompts, route a compatible Codex session through the local Responses relay below. The relay scans supported text before forwarding it. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook reference](https://developers.openai.com/codex/hooks#userpromptsubmit)
-
-For an isolated **Codex relay** smoke test, run `node tests/e2e/codex.mjs` with Codex CLI **0.172.0**. It uses a mock upstream and needs a working loopback listener. Supported text prompts are redacted and forwarded; unsupported or malformed requests and identity-document images may still be stopped safely. The relay route uses an OpenAI API key and its API billing, separately from a ChatGPT subscription. For a live synthetic check:
-
-1. In terminal A, set `OPENAI_API_KEY` privately, generate the separate local token with `export PROMPTVEIL_GATEWAY_TOKEN="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"`, and run `promptveil gateway`.
-2. In terminal B, set the same local token. Run `relay_home="$(mktemp -d)"`, then `promptveil profile codex > "$relay_home/config.toml"` and `CODEX_HOME="$relay_home" codex`. Keep the upstream API key in terminal A.
-3. Try a benign synthetic request and a synthetic password prompt. Confirm the benign request completes and the relay rejects the password. Stop the relay and reopen Codex normally to return to your original route.
-
-See the [relay setup and rollback guide](docs/install.md#codex-relay). [Codex provider configuration](https://learn.chatgpt.com/docs/config-file/config-reference)
+PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, and review and trust both PromptVeil entries. The native prompt hook can add context or block a prompt, but cannot replace the submitted prompt; PromptVeil therefore blocks flagged prompts to keep the original out of model context. Codex can replace a completed tool result with hook feedback, and PromptVeil supplies locally redacted text there. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook reference](https://developers.openai.com/codex/hooks#userpromptsubmit)
 
 ### Cursor Agent Chat
 
@@ -290,7 +282,7 @@ promptveil doctor gemini
 
 The installer adds a `BeforeAgent` hook to `~/.gemini/settings.json` or the `.gemini` folder under `GEMINI_CLI_HOME`. Restart Gemini CLI and submit `ACME_API_KEY=fixture-never-valid` to check that the guard stops the turn. Use `promptveil uninstall gemini --apply` to remove the hook. Gemini CLI protocol and installer fixtures passed. Live Gemini CLI verification is pending. [Gemini CLI hook reference](https://geminicli.com/docs/hooks/reference/#beforeagent)
 
-The browser, CLI, hooks, and relay share a local scanner. Coverage includes known credential signatures, labeled credentials and authorization headers, and supported PII such as labeled names, street addresses, dates of birth, SSNs, and customer IDs. Native hooks cover the prompt text delivered by the host. For agents without an integration, run the text through `promptveil protect --strict` before entering it in the agent. Unlabeled custom secrets, context-dependent PII, and data sent outside the guarded path can escape detection. [Threat model](docs/threat-model.md)
+The browser, CLI, and hooks share a local scanner. Coverage includes known credential signatures, labeled credentials and authorization headers, and supported PII such as labeled names, street addresses, dates of birth, SSNs, and customer IDs. Native hooks cover the prompt text delivered by the host. For agents without an integration, run the text through `promptveil protect --strict` before entering it in the agent. Unlabeled custom secrets, context-dependent PII, and data sent outside the guarded path can escape detection. [Threat model](docs/threat-model.md)
 
 ## Run local verification
 
@@ -304,10 +296,9 @@ npm run eval
 npm run build
 npm run release:check
 node tests/e2e/native.mjs claude-code codex
-node tests/e2e/codex.mjs
 ```
 
-The native smoke test requires both local clients. Pass `claude-code` or `codex` alone to test just one. GitHub Actions runs the packaged Playwright browser tests and pinned Codex relay smoke test. To run the packaged browser smoke on macOS or Linux, build first, then install the same pinned Playwright used by CI in a temporary directory:
+The native smoke test requires the selected local client to be installed. Pass `claude-code` or `codex` alone to test just one. GitHub Actions runs the packaged Playwright browser tests and pinned Codex native-hook smoke test. To run the packaged browser smoke on macOS or Linux, build first, then install the same pinned Playwright used by CI in a temporary directory:
 
 ```bash
 browser_tools="$(mktemp -d)"
@@ -328,7 +319,7 @@ GitHub reported **12 successful checks** on Dependabot PR #1. The list includes 
 | 2 | Unit and CLI (Ubuntu) | Runs the shared scanner and CLI suites on Linux. Checks detection, masking, blocking, and the CLI exit codes used by scripts. |
 | 3 | Unit and CLI (macOS) | Runs the same suite on macOS. Catches path, shell, and process behavior that can vary on Apple systems. |
 | 4 | Unit and CLI (Windows) | Runs the same suite on Windows with configured platform skips. Checks supported CLI behavior with Windows paths and subprocesses. |
-| 5 | Agent integration | Runs the full unit suite plus native Codex hook and loopback relay smoke tests with a pinned Codex CLI and synthetic inputs. Catches protocol mismatches and forwarding failures at the agent boundary. |
+| 5 | Agent integration | Runs the full unit suite plus the native Codex hook smoke test with a pinned Codex CLI and synthetic inputs. Catches hook protocol mismatches at the agent boundary. |
 | 6 | Browser end-to-end | Tests the packaged extension and PWA in Chromium with Playwright. Exercises editor insertion, protected paste and Send, clipboard handling, and offline reload. Catches failures that DOM mocks can miss. |
 | 7 | Evaluation and packaging | Runs the 650-case synthetic evaluation, verifies release packages and checksums, and installs and runs the packaged CLI. Checks detection behavior on the fixture corpus and the usability of downloadable artifacts. |
 | 8 | Security | Runs privacy regression tests, scans Git history with redacted Gitleaks output, reviews dependency changes on PRs, and checks the full pnpm lockfile with OSV-Scanner. Covers privacy regressions, accidental credential commits, and known dependency vulnerabilities. |
@@ -374,7 +365,6 @@ Counts describe fixed synthetic regression fixtures across the Codex, Claude Cod
 | Chrome and Edge toolbar | The private composer can transfer approved text to a supported editor or clipboard. |
 | CLI | Protect stdin or scan a file for findings that omit detected values. |
 | Claude Code, Codex, Cursor Agent Chat, and Gemini CLI | Install a local prompt hook that stops a flagged submission. See the compatibility matrix for live client results. |
-| Codex relay | Redact supported Responses API text and inline PNG/JPEG locally before model delivery. Synthetic credential and PII prompts continue with protected text; malformed or unsupported requests and possible identity-document images are withheld. Fixture checks passed. Live provider verification is pending. |
 
 ## Detection coverage
 
@@ -385,7 +375,7 @@ PromptVeil uses text patterns and context. It is independent of file extensions 
 | Code and config | Credential assignments tested in JavaScript, TypeScript, Python, Go, Kotlin, PowerShell, and PHP-style syntax. Config masking covers JSON scalars, including nested arrays, and common line-based YAML, TOML, INI, properties, and shell assignments. Docker and Kubernetes environment declarations also have targeted cases. |
 | Credentials | Supported private-key markers, selected OpenAI, GitHub and AWS token signatures, JWT-shaped tokens, credential assignments, authorization headers, and database credentials in supported URLs. Config mode also masks unfamiliar assignment values. |
 | Personal information | Email, PAN, UPI, and supported labeled forms of customer and account IDs, phone numbers, card numbers, Aadhaar, names, addresses, dates of birth, US SSNs, and IFSC routing codes. Actions vary by surface. |
-| Coding environments | Local CLI, host plugins and extensions, direct prompt-hook installation, and supported tool-output masking in the dedicated Codex relay. [Installation options](docs/agents.md) · [Verified host coverage](docs/compatibility.md) |
+| Coding environments | Local CLI, host plugins and extensions, direct prompt-hook installation and supported host tool-output masking. [Installation options](docs/agents.md) · [Verified host coverage](docs/compatibility.md) |
 
 Unknown or computed secrets, arbitrary encodings, unsupported syntax, and data outside the configured guard can escape detection. The 650-prompt evaluation measures this synthetic corpus. [Compatibility](docs/compatibility.md) · [Threat model](docs/threat-model.md) · [Evaluation method](eval/README.md)
 
@@ -397,11 +387,10 @@ Unknown or computed secrets, arbitrary encodings, unsupported syntax, and data o
 | PWA and browser extension | None for protection | The shared TypeScript scanner runs in the browser. The PWA can scan offline. When you submit in a third-party chat, that chat selects and runs its own model. |
 | Standalone terminal CLI | None | Node.js scans text locally. The CLI has no inference step. |
 | Claude Code, Codex, Cursor, and Gemini native hooks | None for the hook | A local command scans the submitted text. The host agent manages its own model and authentication for approved turns. |
-| Codex relay | The model selected in the routed Codex client | The local gateway applies rules before forwarding supported requests to OpenAI. The relay profile does not set a model. A live relay session uses the maintainer or user’s configured upstream API key. |
-| GitHub Actions and evaluation | None | Deterministic fixtures and security scanners. The Codex 0.172.0 smoke tests name `gpt-5.4` in their test config and use local hook or mock Responses checks. They do not call that model or require a provider key. |
+| GitHub Actions and evaluation | None | Deterministic fixtures and security scanners. The pinned Codex CLI smoke test verifies the native hook blocks a synthetic flagged prompt before a model call. |
 | Project development | Codex session settings recorded when visible | The Evidence Pack records model and reasoning effort where available and marks missing values. Project development settings are separate from runtime protection. |
 
-[Shared scanner](packages/core/index.ts) · [Codex smoke test](tests/e2e/codex.mjs) · [Evidence Pack](evidence/README.md)
+[Shared scanner](packages/core/index.ts) · [Codex hook smoke test](tests/e2e/native.mjs) · [Evidence Pack](evidence/README.md)
 
 ## Deploy the website to Vercel
 
@@ -411,7 +400,7 @@ Import the repo root into Vercel and use Node.js **22 or later**. [The project c
 
 | Directory | Contents |
 | --- | --- |
-| `apps/` | Landing page and PWA, browser extension, CLI, and local gateway |
+| `apps/` | Landing page and PWA, browser extension, and CLI |
 | `packages/` | Shared detector, contracts, and composer UI |
 | `adapters/` | Claude Code, Codex, Cursor, and Gemini hook contracts |
 | `.github/` | Verification, code scanning, dependency updates, and tagged release workflows |

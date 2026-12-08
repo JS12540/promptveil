@@ -194,7 +194,7 @@ async function buildRelease() {
   execFileSync(python, ['scripts/artifacts.py', 'icons', join(extension, 'assets'), '16', '32', '48', '128'], { stdio: 'inherit' });
 
   const packageRoot = join(cli, 'package');
-  await compile(packageRoot, ['apps/cli/index.ts', 'apps/cli/image.ts', 'apps/cli/agents.ts', 'apps/gateway/index.ts', 'apps/gateway/images.ts', 'apps/gateway/image-worker.ts',
+  await compile(packageRoot, ['apps/cli/index.ts', 'apps/cli/image.ts', 'apps/cli/agents.ts', 'apps/cli/image-protection.ts', 'apps/cli/image-worker.ts',
     'adapters/claude-code/index.ts', 'adapters/codex/index.ts', 'adapters/cursor/index.ts', 'adapters/gemini/index.ts',
     'adapters/antigravity/index.ts', 'packages/core/index.ts', 'packages/core/image.ts']);
   await copyOcr(join(packageRoot, 'apps/cli/ocr'));

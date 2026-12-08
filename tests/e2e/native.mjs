@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,10 +15,6 @@ const env = {
   HOME: temp,
   CODEX_HOME: codexHome,
   CLAUDE_CONFIG_DIR: join(temp, '.claude'),
-  PROMPTVEIL_PORT: '65535',
-  PROMPTVEIL_GATEWAY_TOKEN: 'synthetic-test-placeholder',
-  ANTHROPIC_API_KEY: 'synthetic-test-placeholder',
-  ANTHROPIC_BASE_URL: 'http://127.0.0.1:9',
   DISABLE_TELEMETRY: '1',
   DISABLE_ERROR_REPORTING: '1',
   DISABLE_AUTOUPDATER: '1',
@@ -36,9 +32,7 @@ const run = (command, args, input) => {
 try {
   if (agents.includes('codex')) {
     mkdirSync(codexHome, { mode: 0o700 });
-    const profile = run(process.execPath, [cli, 'profile', 'codex']);
-    assert.equal(profile.status, 0);
-    writeFileSync(join(codexHome, 'config.toml'), 'model = "gpt-5.4"\ncheck_for_update_on_startup = false\n' + profile.text, { mode: 0o600 });
+    writeFileSync(join(codexHome, 'config.toml'), 'model = "gpt-5.4"\ncheck_for_update_on_startup = false\n', { mode: 0o600 });
   }
   for (const agent of agents) {
     assert.equal(run(process.execPath, [cli, 'install', agent, '--apply']).status, 0);

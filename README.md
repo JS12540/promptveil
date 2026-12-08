@@ -260,9 +260,9 @@ promptveil install codex --apply
 promptveil doctor codex
 ```
 
-PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, review and trust both PromptVeil entries. Prompt submission is blocked when flagged. A flagged file-read or command result is replaced with safe feedback before it reaches the model; Codex currently cannot pass a redacted replacement result through this hook. Use the CLI to protect content that the agent needs to inspect. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook configuration and trust](https://learn.chatgpt.com/docs/hooks)
+PromptVeil's marketplace plugin installs `UserPromptSubmit` and `PostToolUse` hooks. Open interactive Codex, run `/hooks`, review and trust both PromptVeil entries. Native `UserPromptSubmit` hooks can add context or block a prompt, but cannot replace the submitted prompt; the direct session therefore blocks flagged prompts to keep the original out of model context. Codex can replace a completed tool result with hook feedback, and PromptVeil supplies locally redacted text there. For automatic redact-and-continue on prompts, route a compatible Codex session through the local Responses relay below. The relay scans supported text before forwarding it. The direct CLI installer configures only `UserPromptSubmit`. [Codex hook reference](https://developers.openai.com/codex/hooks#userpromptsubmit)
 
-For an isolated **Codex relay** smoke test, run `node tests/e2e/codex.mjs` with Codex CLI **0.172.0**. It uses a mock upstream and needs a working loopback listener. For a live synthetic check:
+For an isolated **Codex relay** smoke test, run `node tests/e2e/codex.mjs` with Codex CLI **0.172.0**. It uses a mock upstream and needs a working loopback listener. Supported text prompts are redacted and forwarded; unsupported or malformed requests and identity-document images may still be stopped safely. The relay route uses an OpenAI API key and its API billing, separately from a ChatGPT subscription. For a live synthetic check:
 
 1. In terminal A, set `OPENAI_API_KEY` privately, generate the separate local token with `export PROMPTVEIL_GATEWAY_TOKEN="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"`, and run `promptveil gateway`.
 2. In terminal B, set the same local token. Run `relay_home="$(mktemp -d)"`, then `promptveil profile codex > "$relay_home/config.toml"` and `CODEX_HOME="$relay_home" codex`. Keep the upstream API key in terminal A.
@@ -374,7 +374,7 @@ Counts describe fixed synthetic regression fixtures across the Codex, Claude Cod
 | Chrome and Edge toolbar | The private composer can transfer approved text to a supported editor or clipboard. |
 | CLI | Protect stdin or scan a file for findings that omit detected values. |
 | Claude Code, Codex, Cursor Agent Chat, and Gemini CLI | Install a local prompt hook that stops a flagged submission. See the compatibility matrix for live client results. |
-| Codex relay | Route supported Responses API text and inline PNG/JPEG through a local scanner before model delivery. Fixture checks passed. Live provider verification is pending. |
+| Codex relay | Redact supported Responses API text and inline PNG/JPEG locally before model delivery. Synthetic credential and PII prompts continue with protected text; malformed or unsupported requests and possible identity-document images are withheld. Fixture checks passed. Live provider verification is pending. |
 
 ## Detection coverage
 

@@ -28,21 +28,23 @@ function contextLabel(field: string) {
   if (isCredentialField(label) || /^(?:customer (?:id|number)|account (?:id|number)|aadhaar(?: number| id)?|phone(?: number)?|mobile(?: number)?|card(?: number)?|upi(?: id)?|(?:full|legal|patient|customer) name|(?:street|home|mailing|billing|shipping) address|date of birth|birth date|dob|ssn|social security number)$/.test(label)) return label;
 }
 
-export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json>) {
+export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json>, onRedaction?: () => void) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('invalid_request');
   const request = body as Record<string, Json>;
   if (typeof request.model !== 'string' || !(typeof request.input === 'string' || Array.isArray(request.input))) throw new Error('invalid_request');
   if (Object.keys(request).some(key => !fields.has(key))) throw new Error('unsupported_request');
   const tokens = new Map<string, string>();
   function scan(value: string, mode: 'mask' | 'validate') {
-    const result = protect(value, { strict: true, tokens });
+    const result = mode === 'mask' ? redact(value, { tokens }) : protect(value, { strict: true, tokens });
     if (result.status !== 'ok' || (mode === 'validate' && result.findings.length)) throw new Error('protection_denied');
+    if (mode === 'mask' && result.sanitizedText !== value) onRedaction?.();
     return result.sanitizedText;
   }
   function sanitizeOutput(value: string, label?: string) {
     const prefix = label ? label + ': ' : '';
     const result = redact(prefix + value, { dotenv: true });
     if (result.status !== 'ok') throw new Error('protection_denied');
+    if (result.sanitizedText !== prefix + value) onRedaction?.();
     return result.sanitizedText.slice(prefix.length);
   }
   function visit(value: Json, field: string, depth: number, toolData = false, toolOutput = false): Json {
@@ -63,6 +65,10 @@ export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json
       }
       if (toolOutput) return sanitizeOutput(value, label);
       if (label) {
+        if (isCredentialField(label)) {
+          if (value) onRedaction?.();
+          return value ? '[PV_REDACTED]' : value;
+        }
         const prefix = `${label}: `;
         return scan(prefix + value, 'mask').slice(prefix.length);
       }
@@ -73,6 +79,7 @@ export function sanitizeRequest(body: unknown, images?: ReadonlyMap<object, Json
         const protectedValue = sanitizeOutput(String(value), label);
         return protectedValue === String(value) ? value : protectedValue;
       }
+      if (isCredentialField(label)) { onRedaction?.(); return '[PV_REDACTED]'; }
       scan(`${label}: ${value}`, 'validate');
     }
     if (Array.isArray(value)) return value.map(item => visit(item, field, depth + 1, toolData, toolOutput));
@@ -118,7 +125,12 @@ function authorized(request: IncomingMessage, token: string) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function createGateway({ token, apiKey, forward = fetch }: { token: string; apiKey: string; forward?: typeof fetch }) {
+export function createGateway({
+  token,
+  apiKey,
+  forward = fetch,
+  onRedaction = () => process.stderr.write('PromptVeil redacted sensitive text before forwarding the Responses request.\n'),
+}: { token: string; apiKey: string; forward?: typeof fetch; onRedaction?: () => void }) {
   if (!token || !apiKey || token === apiKey) throw new Error('Separate gateway credentials are required.');
   let imageBusy = false;
   const server = createServer({ requestTimeout: 30_000 }, async (request, response) => {
@@ -134,6 +146,7 @@ export function createGateway({ token, apiKey, forward = fetch }: { token: strin
     if (request.method !== 'POST' || request.url !== '/v1/responses') return fail(404, 'unsupported_route');
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) return fail(415, 'unsupported_media_type');
     let sanitized: object;
+    let redacted = false;
     const abort = new AbortController();
     response.once('close', () => abort.abort());
     try {
@@ -141,7 +154,7 @@ export function createGateway({ token, apiKey, forward = fetch }: { token: strin
       const body: unknown = JSON.parse(text);
       const { jobs, replacements } = prepareImages(body);
       if (!jobs.length && Buffer.byteLength(text) > requestLimit) throw new Error('input_too_large');
-      sanitized = sanitizeRequest(body, replacements);
+      sanitized = sanitizeRequest(body, replacements, () => { redacted = true; });
       if (jobs.length) {
         if (imageBusy) return fail(429, 'image_scan_busy');
         imageBusy = true;
@@ -160,6 +173,7 @@ export function createGateway({ token, apiKey, forward = fetch }: { token: strin
       return fail(422, ['identity_document_blocked', 'sensitive_image_blocked'].includes(code) ? code : 'request_not_forwarded');
     }
     if (abort.signal.aborted) return;
+    if (redacted) onRedaction();
     try {
       const upstream = await forward('https://api.openai.com/v1/responses', {
         method: 'POST',

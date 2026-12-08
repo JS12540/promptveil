@@ -20,7 +20,7 @@ Restart the agent after installation, review the installed hook, and run the syn
 | Host | End-user install route | Coverage |
 | --- | --- | --- |
 | [Claude Code](#claude-code) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; replaces supported flagged tool-result text with the shape-preserving redacted result before the model receives it |
-| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Submitted prompt text; replaces flagged tool results with a text feedback result containing the redacted content before the model receives it |
+| [Codex](#codex) | Add PromptVeil’s GitHub marketplace | Native prompt hook can block flagged text but cannot rewrite it; optional local Responses relay redacts supported prompts before forwarding. Tool-result hook replaces flagged output with locally redacted text. |
 | [Gemini CLI](#gemini-cli) | Install the GitHub extension | Submitted prompt text; replaces flagged tool results with redacted text in the hook reason before the model receives it |
 | [Cursor Agent Chat](#cursor-agent-chat) | Import the GitHub marketplace in Customize | Submitted prompt text and exposed local image paths; tool-result rewriting is not supported |
 | [Google Antigravity](#google-antigravity) | Install the GitHub plugin | User text provided to the pre-invocation hook; post-tool events do not expose tool output |
@@ -116,7 +116,7 @@ Grok Build’s terminal UI reads Claude Code marketplace packages. Register Prom
 
 ## Other hook-capable agents
 
-PromptVeil cannot automatically cover every coding agent: a host must expose a supported prompt hook and pass the submitted text to it. For an agent that accepts a configurable OpenAI Responses API endpoint, the optional [Codex relay](#optional-codex-relay) can protect supported text and inline PNG/JPEG requests. For other hook formats or provider protocols, check the [compatibility matrix](compatibility.md) and the host’s current hook documentation before relying on coverage.
+Native prompt hooks differ in what their responses can do. Codex, Claude Code, and Cursor prompt-submit hooks do not provide a way to replace the submitted text; their native guard can block a flagged prompt but cannot silently redact and continue. Gemini CLI can add context to a prompt, but that does not replace the original either. Do not append a redacted copy as extra context and then allow a flagged original through. For redact-and-continue, an agent must route model-bound requests through an interception point that can rewrite the request before forwarding. The optional [Codex relay](#optional-codex-relay) supports the OpenAI Responses API and selected text and inline PNG/JPEG inputs. Other clients and protocols need their own verified adapters; consult the [compatibility matrix](compatibility.md) and each host’s current hook documentation.
 
 ## Terminal CLI
 
@@ -156,7 +156,7 @@ Remove a directly configured guard with `promptveil uninstall claude-code --appl
 
 ## Optional Codex relay
 
-The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. A possible identity document blocks the whole request, including when the photo came from a tool result. Native prompt hooks still check prompt text. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
+The relay handles supported text and inline PNG/JPEG requests through a dedicated local provider configuration. Supported sensitive text is redacted locally, then the protected request continues upstream. Attach an image normally in the routed Codex session, or use `codex exec --image ./fixture.png`. The relay scans and re-encodes supported images automatically before forwarding. A possible identity document blocks the whole request, including when the photo came from a tool result. Native prompt hooks still block flagged prompt text because they cannot rewrite it. The relay requires an OpenAI API key and uses API billing, separately from a ChatGPT subscription. See the [relay installation and verification steps](install.md#codex-relay) and the [privacy boundary](threat-model.md).
 
 ## Grok Bot
 

@@ -12,7 +12,7 @@ const sample = {
   model,
   instructions: 'Summarize customer activity.',
   input: [
-    { type: 'message', role: 'user', content: [{ type: 'input_text', text: `Customer ID: ${customer} paid ₹25,000.` }] },
+    { type: 'message', role: 'user', content: [{ type: 'input_text', text: `Customer ID: ${customer} paid â‚¹25,000.` }] },
     { type: 'function_call', id: 'fc_demo', call_id: 'call_demo', name: 'lookup', arguments: JSON.stringify({ notes: `Customer ID: ${customer}` }) },
     { type: 'function_call_output', call_id: 'call_demo', output: `Customer ID: ${customer}` },
   ],
@@ -23,7 +23,7 @@ test('gateway protects model-bound messages and tool values without changing ide
   const sanitized = sanitizeRequest(sample) as typeof sample & { store: boolean };
   const rendered = JSON.stringify(sanitized);
   assert.doesNotMatch(rendered, new RegExp(customer));
-  assert.match(rendered, /₹25,000/);
+  assert.match(rendered, /â‚¹25,000/);
   assert.equal(sanitized.model, model);
   assert.equal(sanitized.store, false);
   assert.equal(sanitized.input[1].id, 'fc_demo');
@@ -32,17 +32,65 @@ test('gateway protects model-bound messages and tool values without changing ide
   assert.equal(new Set(rendered.match(/\[PV_CUSTOMER_ID_[^\]]+\]/g)).size, 1);
 });
 
-test('gateway rejects credentials, malformed tool arguments and unsupported content', () => {
-  assert.throws(() => sanitizeRequest({ model, input: credential }));
+test('gateway redacts prompts and still rejects malformed or unsupported content', () => {
+  const protectedCredential = JSON.stringify(sanitizeRequest({ model, input: credential }));
+  assert.doesNotMatch(protectedCredential, /synthetic-never-valid/);
+  assert.match(protectedCredential, /\[PV_REDACTED\]/);
+  const email = 'synthetic.person@example.test';
+  const protectedEmail = JSON.stringify(sanitizeRequest({ model, input: `Reply to ${email} about the order.` }));
+  assert.doesNotMatch(protectedEmail, /synthetic\.person@example\.test/);
+  assert.match(protectedEmail, /\[PV_/);
   assert.throws(() => sanitizeRequest({ model, input: [{ type: 'input_image', image_url: 'https://example.invalid/' }] }));
   assert.throws(() => sanitizeRequest({ model, input: 'safe', previous_response_id: 'synthetic' }));
   assert.throws(() => sanitizeRequest({ model, input: [{ ...sample.input[1], arguments: '{' }] }));
   assert.throws(() => sanitizeRequest({ model, input: [{ type: 'reasoning', encrypted_content: 'synthetic' }] }));
 });
 
+test('relay prompt regression matrix covers 300 sensitive and 180 benign synthetic cases', t => {
+  const sensitive: { label: string; prompt: string; value: string }[] = [];
+  const benign: { label: string; prompt: string }[] = [];
+  for (let i = 0; i < 60; i++) {
+    const email = `customer-${i}@example.test`;
+    const customerId = String(73918420 + i);
+    const dob = `1987-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`;
+    const ssn = `100-${String(i).padStart(2, '0')}-3456`;
+    const credentialValue = `synthetic-nonfunctional-value-${i}`;
+    sensitive.push(
+      { label: `email ${i}`, prompt: `Contact email: ${email}`, value: email },
+      { label: `customer ID ${i}`, prompt: `Customer ID: ${customerId}`, value: customerId },
+      { label: `date of birth ${i}`, prompt: `DOB: ${dob}`, value: dob },
+      { label: `SSN ${i}`, prompt: `SSN: ${ssn}`, value: ssn },
+      { label: `credential ${i}`, prompt: `API_KEY=${credentialValue}`, value: credentialValue },
+    );
+    benign.push(
+      { label: `build path ${i}`, prompt: `Error: could not resolve "/workspace/project-${i}/vite.config.js" at line ${i + 1}` },
+      { label: `ordinary metrics ${i}`, prompt: `Read ${i + 1} records in ${i + 2} ms; retry count ${i}; status OK.` },
+      { label: `ordinary configuration ${i}`, prompt: `PORT=${3000 + i}\nAPI_KEY=\${API_KEY}\nFEATURE_ENABLED=true` },
+    );
+  }
+
+  const counts = { truePositive: 0, trueNegative: 0, falsePositive: 0, falseNegative: 0 };
+  const leakedLabels: string[] = [];
+  for (const sample of sensitive) {
+    const protectedRequest = JSON.stringify(sanitizeRequest({ model, input: sample.prompt }));
+    if (protectedRequest.includes(sample.value)) {
+      counts.falseNegative++;
+      leakedLabels.push(sample.label);
+    } else counts.truePositive++;
+  }
+  for (const sample of benign) {
+    const protectedRequest = sanitizeRequest({ model, input: sample.prompt }) as unknown as { input: string };
+    if (protectedRequest.input === sample.prompt) counts.trueNegative++;
+    else counts.falsePositive++;
+  }
+  assert.deepEqual(leakedLabels, []);
+  assert.deepEqual(counts, { truePositive: 300, trueNegative: 180, falsePositive: 0, falseNegative: 0 });
+  t.diagnostic(`Synthetic relay prompts: TP=${counts.truePositive}, TN=${counts.trueNegative}, FP=${counts.falsePositive}, FN=${counts.falseNegative}`);
+});
+
 test('gateway forwards a redacted file-read result with tool identifiers intact', () => {
   const item = { ...sample.input[2], output: 'CUSTOM_SETTING=fixture-value\nexport AUTH_TOKEN="synthetic phrase"\nUseful file context' };
-  const sanitized = sanitizeRequest({ model, input: [item] }) as { store: boolean; input: typeof item[] };
+  const sanitized = sanitizeRequest({ model, input: [item] }) as unknown as { store: boolean; input: typeof item[] };
   assert.equal(sanitized.input[0].call_id, item.call_id);
   assert.equal(sanitized.input[0].output, 'CUSTOM_SETTING=[PV_REDACTED]\nexport AUTH_TOKEN=[PV_REDACTED]\nUseful file context');
   const structured = sanitizeRequest({
@@ -59,24 +107,28 @@ test('gateway forwards a redacted file-read result with tool identifiers intact'
 
 test('gateway preserves structured argument keys while protecting the values they label', () => {
   const argumentsItem = { ...sample.input[1], arguments: JSON.stringify({ customer_id: customer, dateOfBirth: '1987-04-21' }) };
-  const result = sanitizeRequest({ model, input: [argumentsItem] }) as { store: boolean; input: { arguments: string }[] };
+  const result = sanitizeRequest({ model, input: [argumentsItem] }) as unknown as { store: boolean; input: { arguments: string }[] };
   const args = JSON.parse(result.input[0].arguments);
   assert.match(args.customer_id, /^\[PV_CUSTOMER_ID_/);
   assert.match(args.dateOfBirth, /^\[PV_DATE_OF_BIRTH_/);
   assert.doesNotMatch(JSON.stringify(args), new RegExp(customer));
-  assert.throws(() => sanitizeRequest({
+  const protectedArgs = sanitizeRequest({
     model,
-    input: [{ ...argumentsItem, arguments: JSON.stringify({ ACME_CLIENT_SECRET: 'synthetic-value-only' }) }],
-  }));
+    input: [{ ...argumentsItem, arguments: JSON.stringify({ ACME_CLIENT_SECRET: 'synthetic-nonfunctional-value' }) }],
+  }) as unknown as { input: { arguments: string }[] };
+  const protectedCredential = JSON.parse(protectedArgs.input[0].arguments);
+  assert.equal(protectedCredential.ACME_CLIENT_SECRET, '[PV_REDACTED]');
 });
 
-test('request handler streams only sanitized model-bound traffic without opening a socket', { timeout: 3000 }, async () => {
+test('request handler redacts prompts before forwarding and emits a value-free notice', { timeout: 3000 }, async t => {
   const events = 'event: response.completed\ndata: {"type":"response.completed"}\n\n';
   const forwarded: string[] = [];
+  const notices: string[] = [];
   const token = 'synthetic-handler-token';
   const server = createGateway({
     token,
     apiKey: 'synthetic-upstream-key',
+    onRedaction: () => notices.push('PromptVeil redacted sensitive text before forwarding the Responses request.'),
     forward: async (_url, options) => {
       forwarded.push(String(options?.body));
       return new Response(events, { headers: { 'content-type': 'text/event-stream' } });
@@ -110,9 +162,6 @@ test('request handler streams only sanitized model-bound traffic without opening
     return { status, body };
   }
 
-  const denied = await send({ model, input: credential });
-  assert.equal(denied.status, 422);
-  assert.doesNotMatch(denied.body, /synthetic-never-valid/);
   assert.equal((await send(sample, { headers: { origin: 'https://fixture.invalid' } })).status, 403);
   assert.equal((await send(sample, { headers: { host: 'fixture.invalid:8787' } })).status, 403);
   assert.equal((await send(sample, { headers: { authorization: 'Bearer wrong-fixture' } })).status, 401);
@@ -129,6 +178,12 @@ test('request handler streams only sanitized model-bound traffic without opening
   assert.equal(forwarded.length, 2);
   assert.doesNotMatch(forwarded[1], /fixture-value/);
   assert.match(forwarded[1], /CUSTOM_SETTING=\[PV_REDACTED\]/);
+  assert.deepEqual(await send({ model, input: credential }), { status: 200, body: events });
+  assert.equal(forwarded.length, 3);
+  assert.doesNotMatch(forwarded[2], /synthetic-never-valid/);
+  assert.match(forwarded[2], /\[PV_REDACTED\]/);
+  assert.equal(notices.length, 3);
+  assert.ok(notices.every(notice => !/synthetic-never-valid|example\.test/.test(notice)));
 });
 
 test('disconnect cancels the in-flight upstream request', { timeout: 3000 }, async () => {
@@ -194,7 +249,7 @@ test('loopback gateway forwards approved SSE and keeps denied traffic local', as
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...extra },
     body: JSON.stringify(payload),
   });
-  assert.equal((await post({ model, input: credential })).status, 422);
+  assert.equal((await post({ model, input: 'safe', previous_response_id: 'synthetic' })).status, 422);
   assert.equal((await post(sample, { origin: 'https://example.invalid' })).status, 403);
   assert.equal((await post(sample, { authorization: 'Bearer incorrect' })).status, 401);
   assert.equal(requests.length, 0);

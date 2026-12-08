@@ -42,22 +42,22 @@
     </section>
 
     <!-- PROMPTVEIL_CI_MATRIX:START -->
-    <section class="detection-matrix" aria-labelledby="detection-matrix-title">
-      <div class="matrix-copy">
-        <p class="eyebrow">Measured in CI</p>
-        <h2 id="detection-matrix-title">Synthetic detection regression matrix</h2>
-        <p class="section-copy">The matrix is refreshed after a successful full verification run on the main branch. It covers fixed test cases for the Codex, Claude Code, and Gemini CLI output hooks.</p>
-        <div class="matrix-run-info"><span class="matrix-run-pending">Waiting for the first successful main CI run.</span></div>
-      </div>
-      <div class="matrix-grid" role="group" aria-label="Synthetic detection regression matrix">
-        <div class="matrix-stat" data-kind="positive"><strong>—</strong><span>True positives</span></div>
-        <div class="matrix-stat" data-kind="positive"><strong>—</strong><span>True negatives</span></div>
-        <div class="matrix-stat" data-kind="clear"><strong>—</strong><span>False positives</span></div>
-        <div class="matrix-stat" data-kind="clear"><strong>—</strong><span>False negatives</span></div>
-      </div>
-      <p class="matrix-disclaimer">Synthetic regression counts only. They are not real-world accuracy or a promise to detect every sensitive value.</p>
-    </section>
-    <!-- PROMPTVEIL_CI_MATRIX:END -->
+<section class="detection-matrix" aria-labelledby="detection-matrix-title">
+  <div class="matrix-copy">
+    <p class="eyebrow">Measured in CI</p>
+    <h2 id="detection-matrix-title">Regression checks, shown clearly.</h2>
+    <p class="section-copy">Every successful main-branch verification scores 51 synthetic text examples through the Codex, Claude Code, and Gemini CLI output hooks.</p>
+    <div class="matrix-run-info"><a class="matrix-run" href="https://github.com/JS12540/promptveil/actions/runs/48003550801">Latest successful main CI run #76</a><span>Dec 8, 2026, 6:37 AM UTC · <a href="https://github.com/JS12540/promptveil/commit/19c5a3b8025887a387ee509489945706508eb499">19c5a3b</a></span></div>
+  </div>
+  <div class="matrix-grid" role="group" aria-label="Synthetic detection regression matrix">
+    <div class="matrix-stat" data-kind="positive"><strong>24</strong><span>True positives</span></div>
+    <div class="matrix-stat" data-kind="positive"><strong>27</strong><span>True negatives</span></div>
+    <div class="matrix-stat" data-kind="clear"><strong>0</strong><span>False positives</span></div>
+    <div class="matrix-stat" data-kind="clear"><strong>0</strong><span>False negatives</span></div>
+  </div>
+  <p class="matrix-disclaimer">Synthetic regression counts only. They are not real-world accuracy or a promise to detect every sensitive value.</p>
+</section>
+<!-- PROMPTVEIL_CI_MATRIX:END -->
 
     <section class="workflow" id="how-it-works" aria-labelledby="workflow-title">
       <div>

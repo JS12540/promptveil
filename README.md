@@ -348,7 +348,18 @@ The scheduled compatibility canary tests Node 22 and 24. The manually dispatched
 The section below is refreshed automatically by a successful full CI run on `main`. The same generated data appears on the [PromptVeil homepage](https://promptveil.vercel.app/). Pull request and failed runs do not publish results.
 
 <!-- PROMPTVEIL_CI_MATRIX:START -->
-Waiting for the first successful main-branch CI run.
+Latest successful full CI run scored 51 synthetic cases across 3 tool-output integrations.
+
+| Outcome | Cases |
+| --- | ---: |
+| True positives | 24 |
+| True negatives | 27 |
+| False positives | 0 |
+| False negatives | 0 |
+
+**[Verify run #76](https://github.com/JS12540/promptveil/actions/runs/48003550801) · commit [`19c5a3b`](https://github.com/JS12540/promptveil/commit/19c5a3b8025887a387ee509489945706508eb499) · Dec 8, 2026, 6:37 AM UTC**
+
+> These are counts for fixed synthetic regression fixtures, not real-world accuracy, recall, or a guarantee that every sensitive value will be detected.
 <!-- PROMPTVEIL_CI_MATRIX:END -->
 
 Counts describe fixed synthetic regression fixtures across the Codex, Claude Code, and Gemini CLI output hooks. They are not real-world accuracy or a guarantee that all sensitive content will be detected.

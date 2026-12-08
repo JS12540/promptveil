@@ -357,7 +357,7 @@ Latest successful full CI run scored 51 synthetic cases across 3 tool-output int
 | False positives | 0 |
 | False negatives | 0 |
 
-**[Verify run #76](https://github.com/JS12540/promptveil/actions/runs/48003550801) · commit [`19c5a3b`](https://github.com/JS12540/promptveil/commit/19c5a3b8025887a387ee509489945706508eb499) · Dec 8, 2026, 6:37 AM UTC**
+**[Verify run #77](https://github.com/JS12540/promptveil/actions/runs/48012754537) · commit [`db1757e`](https://github.com/JS12540/promptveil/commit/db1757eb1631543fce7c312380dc18290b5bad62) · Dec 8, 2026, 7:42 AM UTC**
 
 > These are counts for fixed synthetic regression fixtures, not real-world accuracy, recall, or a guarantee that every sensitive value will be detected.
 <!-- PROMPTVEIL_CI_MATRIX:END -->

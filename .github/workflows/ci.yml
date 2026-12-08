@@ -199,3 +199,65 @@ jobs:
           printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$scanner" | sha256sum --check --strict
           chmod +x "$scanner"
           "$scanner" scan source --lockfile=pnpm-lock.yaml
+
+  publish-detection-matrix:
+    needs: [quality, unit-and-cli, agent-integration, browser-e2e, eval-and-package, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: promptveil-main-detection-matrix
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Skip if main has moved on
+        id: freshness
+        shell: bash
+        run: |
+          git fetch origin main
+          if [[ "$(git rev-parse origin/main)" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Main has advanced; a newer verification run will publish the matrix."
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.freshness.outputs.current == 'true'
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install pinned dependencies
+        if: steps.freshness.outputs.current == 'true'
+        run: npx --yes pnpm@10.11.0 install --frozen-lockfile
+      - name: Refresh generated matrix in README and homepage
+        if: steps.freshness.outputs.current == 'true'
+        run: CI_MATRIX_RUN_STARTED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" node --experimental-strip-types scripts/update-ci-detection-matrix.mjs
+      - name: Check generated documentation
+        if: steps.freshness.outputs.current == 'true'
+        run: git diff --check -- README.md apps/web/index.html
+      - name: Commit and push generated matrix
+        if: steps.freshness.outputs.current == 'true'
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md apps/web/index.html
+          if git diff --cached --quiet; then
+            echo 'The successful CI matrix is unchanged.'
+            exit 0
+          fi
+          git commit -m 'docs: refresh CI detection matrix'
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            if [[ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]]; then
+              echo 'Main advanced during publication; a newer verification run will publish the matrix.'
+              exit 0
+            fi
+            exit 1
+          fi

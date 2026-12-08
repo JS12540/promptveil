@@ -26,6 +26,7 @@ PromptVeil helps protect prompts and screenshots before you share them with AI. 
 - [Set up coding-agent guards](#set-up-coding-agent-guards)
 - [Run local verification](#run-local-verification)
 - [CI and security](#ci-and-security)
+- [Synthetic detection regression matrix](#synthetic-detection-regression-matrix)
 - [What you can use](#what-you-can-use)
 - [Detection coverage](#detection-coverage)
 - [Models and data flow](#models-and-data-flow)
@@ -341,6 +342,16 @@ GitHub's **Dependency graph** must be enabled for PR dependency review to work. 
 **Dependabot** proposes updates to development dependencies and SHA-pinned GitHub Actions. Review the diff and upstream release notes, bring the PR up to date with `main` when needed, and merge after fresh checks pass. Review major TypeScript and Node.js type changes against the repository's pinned CI runtime. [Dependabot configuration](.github/dependabot.yml)
 
 The scheduled compatibility canary tests Node 22 and 24. The manually dispatched release workflow reruns Verify and checks release archives, checksums, and provenance. [Compatibility workflow](.github/workflows/compatibility.yml) | [Release workflow](.github/workflows/release.yml) | [Security policy](SECURITY.md)
+
+## Synthetic detection regression matrix
+
+The section below is refreshed automatically by a successful full CI run on `main`. The same generated data appears on the [PromptVeil homepage](https://promptveil.vercel.app/). Pull request and failed runs do not publish results.
+
+<!-- PROMPTVEIL_CI_MATRIX:START -->
+Waiting for the first successful main-branch CI run.
+<!-- PROMPTVEIL_CI_MATRIX:END -->
+
+Counts describe fixed synthetic regression fixtures across the Codex, Claude Code, and Gemini CLI output hooks. They are not real-world accuracy or a guarantee that all sensitive content will be detected.
 
 ## What you can use
 

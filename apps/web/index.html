@@ -41,6 +41,24 @@
       </div>
     </section>
 
+    <!-- PROMPTVEIL_CI_MATRIX:START -->
+    <section class="detection-matrix" aria-labelledby="detection-matrix-title">
+      <div class="matrix-copy">
+        <p class="eyebrow">Measured in CI</p>
+        <h2 id="detection-matrix-title">Synthetic detection regression matrix</h2>
+        <p class="section-copy">The matrix is refreshed after a successful full verification run on the main branch. It covers fixed test cases for the Codex, Claude Code, and Gemini CLI output hooks.</p>
+        <div class="matrix-run-info"><span class="matrix-run-pending">Waiting for the first successful main CI run.</span></div>
+      </div>
+      <div class="matrix-grid" role="group" aria-label="Synthetic detection regression matrix">
+        <div class="matrix-stat" data-kind="positive"><strong>—</strong><span>True positives</span></div>
+        <div class="matrix-stat" data-kind="positive"><strong>—</strong><span>True negatives</span></div>
+        <div class="matrix-stat" data-kind="clear"><strong>—</strong><span>False positives</span></div>
+        <div class="matrix-stat" data-kind="clear"><strong>—</strong><span>False negatives</span></div>
+      </div>
+      <p class="matrix-disclaimer">Synthetic regression counts only. They are not real-world accuracy or a promise to detect every sensitive value.</p>
+    </section>
+    <!-- PROMPTVEIL_CI_MATRIX:END -->
+
     <section class="workflow" id="how-it-works" aria-labelledby="workflow-title">
       <div>
         <p class="eyebrow">How it works</p>

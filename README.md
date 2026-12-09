@@ -164,11 +164,11 @@ When you type directly, a brief pause triggers local feedback while leaving the 
 
 ## Install from a browser store
 
-Store listings are pending. The [local installation steps](#install-the-chrome-or-edge-extension) are available now. Once a listing is live, the maintainer will link it here and in the GitHub release notes.
+The [PromptVeil Chrome Web Store listing](https://chromewebstore.google.com/detail/lholjecdocfecgefmkanomlldalldlba?utm_source=item-share-cb) is live. For desktop Chrome, open the listing and select **Add to Chrome**. For Edge or Brave, use the same Chromium package from the store only if the browser accepts it; verify the install and guard behavior in that browser.
 
 ### Chrome public installation
 
-1. In a regular **desktop Chrome** window, open the official PromptVeil listing linked from this README. Check the publisher name, choose **Add to Chrome**, review the requested permissions, and choose **Add extension**.
+1. In a regular **desktop Chrome** window, open the [official PromptVeil listing](https://chromewebstore.google.com/detail/lholjecdocfecgefmkanomlldalldlba?utm_source=item-share-cb). Check the publisher name, choose **Add to Chrome**, review the requested permissions, and choose **Add extension**.
 2. Click the puzzle-piece **Extensions** icon beside the address bar. Pin PromptVeil if you want its icon always visible.
 3. Open `chrome://extensions` or choose **Extensions → Manage extensions**. Make sure the PromptVeil toggle is on. Under **Details → Site access**, allow access to the supported chat sites you want guarded. Automatic paste and Send protection needs that site access. Refresh any chat tab already open.
 4. Open a supported chat, click **Write with PromptVeil**, and try `Draft a friendly reply to a customer whose package arrived damaged. Customer ID: 48372651. Email: maya.patel@example.com. Offer a replacement or a $48 refund.` The inserted draft should mask the fictional customer ID and email and preserve the $48 refund.

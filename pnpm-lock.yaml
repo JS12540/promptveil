@@ -71,8 +71,8 @@ importers:
   packages/ui:
     dependencies:
       '@mediapipe/tasks-vision':
-        specifier: 1.2.3
-        version: 1.2.3
+        specifier: 1.4.0
+        version: 1.4.0
       '@promptveil/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -85,8 +85,8 @@ importers:
 
 packages:
 
-  '@mediapipe/tasks-vision@1.2.3':
-    resolution: {integrity: sha512-sxJyfhbN+EamexhaaCmUlw7v8vWWMum7VDsORe6d4c8Dk/xlI4qiIgoSw9cE9hpvYhVRRVLIA8y605FbqWkNeQ==}
+  '@mediapipe/tasks-vision@1.4.0':
+    resolution: {integrity: sha512-XWynWyK9Zv9b7EjFt9gIRLe9GYUubpi0r7y8Tsr/4uoharaPxG1SpntU8l0XT47QenylzuvXnjQBzgnuAamc/g==}
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
@@ -240,7 +240,7 @@ packages:
 
 snapshots:
 
-  '@mediapipe/tasks-vision@1.2.3': {}
+  '@mediapipe/tasks-vision@1.4.0': {}
 
   '@types/node@26.6.11':
     dependencies:
